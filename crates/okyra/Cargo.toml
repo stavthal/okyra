@@ -7,7 +7,7 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
-base64 = "0.22"
+base64 = "0.23"
 clap = { version = "4", features = ["derive"] }
 okyra-desktop = { path = "../okyra-desktop" }
 okyra-engine = { path = "../okyra-engine" }
