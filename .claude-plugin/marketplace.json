@@ -1,0 +1,14 @@
+{
+  "name": "okyra",
+  "owner": {
+    "name": "STH Labs"
+  },
+  "description": "okyra: fast browser and Mac app control for AI agents.",
+  "plugins": [
+    {
+      "name": "okyra",
+      "source": "./plugin",
+      "description": "Fast browser and Mac app control for agents."
+    }
+  ]
+}

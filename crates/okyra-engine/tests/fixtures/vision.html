@@ -1,0 +1,28 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Vision</title>
+<style>
+  body { margin: 0; font: 16px sans-serif; }
+  #go { position: absolute; left: 100px; top: 100px; width: 120px; height: 40px; }
+  #name { position: absolute; left: 100px; top: 200px; width: 200px; height: 30px; }
+  #board { position: absolute; left: 400px; top: 100px; width: 200px; height: 200px; background: #eee; }
+  #below { position: absolute; left: 100px; top: 2000px; }
+</style>
+</head>
+<body>
+  <button id="go" onclick="this.dataset.clicks = (+this.dataset.clicks || 0) + 1">Go</button>
+  <input id="name" aria-label="Name" value="old">
+  <!-- A canvas has no elements inside, so only a point can reach a spot on it. -->
+  <canvas id="board" width="200" height="200"></canvas>
+  <p id="hit"></p>
+  <a id="below" href="#">Far below</a>
+  <dialog id="dialog"><p>Apply</p><button>Submit</button></dialog>
+  <script>
+    document.getElementById("board").addEventListener("click", (e) => {
+      document.getElementById("hit").textContent = `hit ${e.offsetX},${e.offsetY}`;
+    });
+  </script>
+</body>
+</html>

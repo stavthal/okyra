@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Account setup</title>
+<style>body{font-family:sans-serif;max-width:520px;margin:40px auto}.step{display:none}.step.on{display:block}label{display:block;margin:10px 0}.err{color:#b00}</style>
+</head>
+<body>
+<h1>Account setup</h1>
+<p id="progress">Step 1 of 3</p>
+<form id="f" novalidate>
+  <section class="step on" data-step="1">
+    <h2>Your details</h2>
+    <label>Full name <input name="fullname" required></label>
+    <label>Work email <input name="email" type="email" required></label>
+    <label>Country
+      <select name="country" required>
+        <option value="">Choose one</option><option>Cyprus</option><option>Greece</option><option>Portugal</option><option>Spain</option>
+      </select>
+    </label>
+    <p class="err" hidden></p>
+    <button type="button" class="next">Next</button>
+  </section>
+  <section class="step" data-step="2">
+    <h2>Plan</h2>
+    <fieldset><legend>Plan</legend>
+      <label><input type="radio" name="plan" value="Starter"> Starter</label>
+      <label><input type="radio" name="plan" value="Team"> Team</label>
+      <label><input type="radio" name="plan" value="Business"> Business</label>
+    </fieldset>
+    <label>Seats <input name="seats" type="number" min="1" max="500" value="1"></label>
+    <fieldset><legend>Billing</legend>
+      <label><input type="radio" name="billing" value="monthly" checked> Monthly</label>
+      <label><input type="radio" name="billing" value="yearly"> Yearly</label>
+    </fieldset>
+    <p class="err" hidden></p>
+    <button type="button" class="back">Back</button>
+    <button type="button" class="next">Next</button>
+  </section>
+  <section class="step" data-step="3">
+    <h2>Review</h2>
+    <dl id="summary"></dl>
+    <label><input type="checkbox" name="terms"> I accept the terms</label>
+    <p class="err" hidden></p>
+    <button type="button" class="back">Back</button>
+    <button type="submit">Create account</button>
+  </section>
+</form>
+<div id="done" hidden><h2>Account created</h2><p>Your reference number is <strong id="ref"></strong>.</p></div>
+<script>
+const f = document.getElementById('f');
+const steps = [...document.querySelectorAll('.step')];
+let cur = 0;
+function show(i){ steps.forEach((s,j)=>s.classList.toggle('on', j===i)); cur=i;
+  document.getElementById('progress').textContent = 'Step '+(i+1)+' of 3';
+  if (i===2) { const d=new FormData(f); document.getElementById('summary').innerHTML =
+    ['fullname','email','country','plan','seats','billing'].map(k=>'<dt>'+k+'</dt><dd>'+(d.get(k)||'')+'</dd>').join(''); } }
+function fail(i,msg){ const e=steps[i].querySelector('.err'); e.textContent=msg; e.hidden=!msg; return !msg; }
+function check(i){ const d=new FormData(f);
+  if (i===0){ if(!d.get('fullname')) return fail(0,'Enter your name');
+    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.get('email')||'')) return fail(0,'Enter a valid email');
+    if(!d.get('country')) return fail(0,'Choose a country'); return fail(0,''); }
+  if (i===1){ if(!d.get('plan')) return fail(1,'Choose a plan');
+    const n=+d.get('seats'); if(!(n>=1&&n<=500)) return fail(1,'Seats must be 1 to 500'); return fail(1,''); }
+  if (i===2){ if(!d.get('terms')) return fail(2,'Accept the terms to continue'); return fail(2,''); } }
+document.querySelectorAll('.next').forEach(b=>b.onclick=()=>{ if(check(cur)) setTimeout(()=>show(cur+1), 300); });
+document.querySelectorAll('.back').forEach(b=>b.onclick=()=>show(cur-1));
+function ref(s){ let h=2166136261; for (const c of s){ h^=c.charCodeAt(0); h=Math.imul(h,16777619)>>>0; } return 'AC-'+h.toString(36).toUpperCase().padStart(7,'0').slice(-7); }
+f.onsubmit=e=>{ e.preventDefault(); if(!check(2)) return; const d=new FormData(f);
+  const key=[d.get('fullname').trim(),d.get('email').trim().toLowerCase(),d.get('country'),d.get('plan'),String(+d.get('seats')),d.get('billing')].join('|');
+  setTimeout(()=>{ f.hidden=true; document.getElementById('progress').hidden=true; document.getElementById('ref').textContent=ref(key); document.getElementById('done').hidden=false; }, 600); };
+</script>
+</body>
+</html>

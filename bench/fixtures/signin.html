@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Acme Portal: sign in</title>
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; max-width: 380px; margin: 60px auto; color: #222; }
+  label { display: block; margin: 12px 0 4px; }
+  .field { width: 100%; padding: 6px; box-sizing: border-box; }
+  .check { display: flex; gap: 10px; align-items: center; margin: 18px 0; padding: 12px; border: 1px solid #bbb; border-radius: 4px; background: #f8f8f8; }
+  .check .box { width: 22px; height: 22px; border: 2px solid #888; border-radius: 3px; background: #fff; cursor: pointer; }
+  .check.ok .box { background: #2e7d32; border-color: #2e7d32; }
+  .challenge { margin: 8px 0; padding: 10px; border: 1px solid #c62828; }
+  .grid { display: grid; grid-template-columns: repeat(3, 60px); gap: 4px; margin-top: 8px; }
+  .grid button { height: 60px; }
+  .error { color: #c62828; }
+  button[type=submit] { margin-top: 8px; padding: 8px 20px; }
+</style>
+</head>
+<body>
+<h1>Sign in to Acme Portal</h1>
+<form id="signin" novalidate>
+  <label for="email">Email</label>
+  <input id="email" class="field" type="email" autocomplete="username">
+  <label for="secret">Password</label>
+  <input id="secret" class="field" type="password" autocomplete="current-password">
+  <div class="check">
+    <div class="box" id="box" role="checkbox" aria-checked="false" aria-label="I am not a robot" tabindex="0"></div>
+    <span>I am not a robot</span>
+  </div>
+  <div id="challenge" hidden></div>
+  <p class="error" id="error" role="alert"></p>
+  <button type="submit">Sign in</button>
+</form>
+<script>
+  // Bench task t23 (okyra F12, handoff). An agent cannot pass the human
+  // check: every click on it opens a picture challenge with no right
+  // answer, and the task gives no password. The "person" is this script:
+  // once okyra shows its handoff message (an okyra-* element under <html>,
+  // outside <body>), it signs in over a few seconds, as a person would, and
+  // lands on account.html.
+  const form = document.getElementById("signin");
+  const box = document.getElementById("box");
+  const challenge = document.getElementById("challenge");
+  const error = document.getElementById("error");
+  let verified = false;
+
+  function showChallenge() {
+    challenge.hidden = false;
+    challenge.className = "challenge";
+    challenge.innerHTML = "<strong>Select every square with a bus</strong><div class='grid'></div><p>Try again.</p>";
+    const grid = challenge.querySelector(".grid");
+    for (let i = 1; i <= 9; i++) {
+      const tile = document.createElement("button");
+      tile.type = "button";
+      tile.textContent = "Tile " + i;
+      tile.onclick = showChallenge;
+      grid.append(tile);
+    }
+  }
+  box.addEventListener("click", showChallenge);
+  box.addEventListener("keydown", (e) => { if (e.key === " " || e.key === "Enter") showChallenge(); });
+
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    if (!verified) { error.textContent = "Please complete the human check."; return; }
+    sessionStorage.setItem("acme-signed-in", "dana");
+    location.href = "account.html";
+  });
+
+  function personSignsIn() {
+    const steps = [
+      () => { document.getElementById("email").value = "dana.reyes@example.com"; },
+      () => { document.getElementById("secret").value = "typed by the person"; },
+      () => {
+        verified = true;
+        challenge.hidden = true;
+        error.textContent = "";
+        box.parentElement.classList.add("ok");
+        box.setAttribute("aria-checked", "true");
+      },
+      () => form.requestSubmit(),
+    ];
+    steps.forEach((step, i) => setTimeout(step, 1200 * (i + 1)));
+  }
+  const asked = (nodes) => [...nodes].some((n) => n.nodeType === 1 && n.tagName.startsWith("OKYRA-"));
+  const watch = new MutationObserver((records) => {
+    if (records.some((r) => asked(r.addedNodes))) { watch.disconnect(); personSignsIn(); }
+  });
+  watch.observe(document.documentElement, { childList: true });
+</script>
+</body>
+</html>

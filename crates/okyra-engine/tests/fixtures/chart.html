@@ -1,0 +1,41 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Rainfall</title>
+<style>
+  body { font-family: sans-serif; margin: 20px; }
+  rect.bar { fill: #36c; }
+  #tip { position: absolute; background: #000; color: #fff; pointer-events: none; }
+</style></head>
+<body>
+  <h1>Rainfall by week</h1>
+  <!-- A bar chart: bars with no text and no labels, a background, an axis. -->
+  <svg id="rain" width="400" height="150">
+    <rect width="400" height="150" fill="#eee"></rect>
+    <path class="axis" d="M20,130H390" stroke="#000" fill="none"></path>
+    <g class="bars"></g>
+    <text x="20" y="145">Weeks 1 to 10</text>
+  </svg>
+  <!-- Points that carry their values as labels and data attributes. -->
+  <svg width="300" height="100" aria-label="Stations">
+    <circle class="pt" cx="40" cy="50" r="8" aria-label="Lisbon 24"></circle>
+    <circle class="pt" cx="120" cy="50" r="8" data-city="Porto" data-temp="19"></circle>
+    <circle class="pt" cx="200" cy="50" r="8"><title>Faro 27</title></circle>
+  </svg>
+  <!-- An icon, not a chart. -->
+  <svg width="16" height="16"><rect width="12" height="12" fill="#c33"></rect></svg>
+  <p>Typing: <input id="first" placeholder="first"> <input id="second" placeholder="second"></p>
+  <p id="echo"></p>
+  <div id="tip" hidden></div>
+  <script>
+    const bars = document.querySelector("#rain .bars");
+    const mm = [12, 30, 8, 22, 41, 5, 17, 26, 33, 9];
+    bars.innerHTML = mm.map((v, i) => `<rect class="bar" x="${30 + i * 35}" y="${130 - v * 2.5}" width="25" height="${v * 2.5}"></rect>`).join("");
+    const tip = document.getElementById("tip");
+    bars.querySelectorAll("rect").forEach((bar, i) => {
+      bar.addEventListener("mouseenter", () => { tip.textContent = `Week ${i + 1}: ${mm[i]} mm`; tip.hidden = false; });
+      bar.addEventListener("mouseleave", () => { tip.hidden = true; });
+    });
+    first.addEventListener("input", () => { echo.textContent = "first " + first.value; });
+  </script>
+</body>
+</html>

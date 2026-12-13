@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spring offer</title>
+<style>
+body{font-family:sans-serif;margin:24px;background:#fff;color:#111}
+@media (prefers-color-scheme: dark){body{background:#111;color:#eee}}
+#offer{font-size:20px;padding:12px;border:1px solid currentColor}
+</style></head>
+<body><h1>Spring offer</h1>
+<p>Each visitor gets the code made for their screen.</p>
+<p id="offer"></p>
+<script>
+function code(s){ let h=2166136261; for (const c of s){ h^=c.charCodeAt(0); h=Math.imul(h,16777619)>>>0; } return 'SO-'+h.toString(36).toUpperCase().padStart(6,'0').slice(-6); }
+const phone=matchMedia('(max-width: 480px)'), dark=matchMedia('(prefers-color-scheme: dark)');
+function render(){
+  const who=[phone.matches?'phone':'desktop', dark.matches?'dark':'light', navigator.maxTouchPoints>0?'touch':'mouse'].join('|');
+  document.getElementById('offer').textContent='Your code: '+code(who);
+}
+phone.addEventListener('change',render); dark.addEventListener('change',render); addEventListener('resize',render);
+render();
+</script></body></html>

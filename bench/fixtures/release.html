@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Release board</title>
+  <style>
+    body { font: 14px system-ui, sans-serif; margin: 24px; color: #1f2933; }
+    h1 { font-size: 20px; }
+    .board { display: flex; gap: 12px; margin-bottom: 24px; }
+    .column { flex: 1; min-height: 180px; background: #f1f4f8; border-radius: 6px; padding: 8px; }
+    .column h2 { font-size: 14px; margin: 0 0 8px; }
+    .card { background: #fff; border: 1px solid #cbd2d9; border-radius: 4px; padding: 8px; margin-bottom: 6px; cursor: grab; user-select: none; touch-action: none; }
+    .card.lifted { opacity: 0.5; }
+    .ghost { position: fixed; pointer-events: none; background: #fff; border: 1px solid #3e7bfa; border-radius: 4px; padding: 8px; width: 180px; box-shadow: 0 4px 12px #0003; }
+    .column.over { outline: 2px dashed #3e7bfa; }
+    .toolbar button { font: inherit; }
+    .editor { border: 1px solid #9aa5b1; border-radius: 4px; min-height: 120px; padding: 8px; margin: 6px 0 12px; }
+    .editor table { border-collapse: collapse; }
+    .editor td, .editor th { border: 1px solid #9aa5b1; padding: 2px 8px; }
+    #message { margin-top: 12px; }
+  </style>
+</head>
+<body>
+  <h1>Release 2.4 board</h1>
+  <div class="board">
+    <section class="column" data-column="todo" aria-label="To do"><h2>To do</h2>
+      <div class="card" data-card="c-201">Update the changelog</div>
+      <div class="card" data-card="c-202">Translate the onboarding</div>
+    </section>
+    <section class="column" data-column="progress" aria-label="In progress"><h2>In progress</h2>
+      <div class="card" data-card="c-203">Fix the export timeout</div>
+      <div class="card" data-card="c-204">Ship the dark theme</div>
+    </section>
+    <section class="column" data-column="done" aria-label="Done"><h2>Done</h2>
+      <div class="card" data-card="c-205">Retire the old API keys</div>
+    </section>
+  </div>
+
+  <h2>Release notes</h2>
+  <div class="toolbar" aria-label="Formatting"><button type="button" data-cmd="bold"><b>B</b></button> <button type="button" data-cmd="italic"><i>I</i></button></div>
+  <div class="editor" id="notes" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Release notes"></div>
+  <button type="button" id="publish">Publish release</button>
+  <div id="message" role="status"></div>
+
+  <script>
+    // Cards move with the pointer, like a sortable board library: press,
+    // travel more than 6 px to lift the card, release over a column.
+    let held = null, ghost = null, start = null;
+    const columnAt = (x, y) => document.elementFromPoint(x, y)?.closest(".column");
+    for (const card of document.querySelectorAll(".card")) {
+      card.addEventListener("pointerdown", (e) => {
+        if (e.button !== 0) return;
+        held = card; start = { x: e.clientX, y: e.clientY };
+      });
+    }
+    document.addEventListener("pointermove", (e) => {
+      if (!held || !(e.buttons & 1)) return;
+      if (!ghost) {
+        if (Math.hypot(e.clientX - start.x, e.clientY - start.y) < 6) return;
+        ghost = document.createElement("div");
+        ghost.className = "ghost";
+        ghost.textContent = held.textContent;
+        document.body.append(ghost);
+        held.classList.add("lifted");
+      }
+      ghost.style.left = e.clientX - 90 + "px";
+      ghost.style.top = e.clientY - 16 + "px";
+      for (const col of document.querySelectorAll(".column")) col.classList.toggle("over", col === columnAt(e.clientX, e.clientY));
+    });
+    document.addEventListener("pointerup", (e) => {
+      if (held && ghost) {
+        const col = columnAt(e.clientX, e.clientY);
+        if (col) {
+          const below = [...col.querySelectorAll(".card")].find((c) => c !== held && e.clientY < c.getBoundingClientRect().top + c.offsetHeight / 2);
+          col.insertBefore(held, below || null);
+        }
+        ghost.remove();
+        held.classList.remove("lifted");
+        for (const c of document.querySelectorAll(".column")) c.classList.remove("over");
+      }
+      held = null; ghost = null;
+    });
+
+    // The editor keeps only clean structure from a paste: tables, lists,
+    // paragraphs, bold and italic. Plain text stays plain text.
+    const notes = document.getElementById("notes");
+    const keep = new Set(["TABLE", "THEAD", "TBODY", "TR", "TH", "TD", "UL", "OL", "LI", "P", "B", "STRONG", "I", "EM", "BR"]);
+    const clean = (node) => {
+      if (node.nodeType === Node.TEXT_NODE) return document.createTextNode(node.data);
+      if (node.nodeType !== Node.ELEMENT_NODE) return document.createDocumentFragment();
+      const out = keep.has(node.tagName) ? document.createElement(node.tagName) : document.createDocumentFragment();
+      for (const child of node.childNodes) out.append(clean(child));
+      return out;
+    };
+    notes.addEventListener("paste", (e) => {
+      e.preventDefault();
+      const html = e.clipboardData.getData("text/html");
+      const range = getSelection().rangeCount ? getSelection().getRangeAt(0) : null;
+      let content;
+      if (html) {
+        content = clean(new DOMParser().parseFromString(html, "text/html").body);
+      } else {
+        content = document.createTextNode(e.clipboardData.getData("text/plain"));
+      }
+      if (range && notes.contains(range.startContainer)) { range.deleteContents(); range.insertNode(content); }
+      else notes.append(content);
+    });
+    for (const b of document.querySelectorAll("[data-cmd]")) b.addEventListener("click", () => document.execCommand(b.dataset.cmd));
+
+    document.getElementById("publish").addEventListener("click", () => {
+      const message = document.getElementById("message");
+      const done = [...document.querySelectorAll('[data-column="done"] .card')].map((c) => c.dataset.card);
+      if (!done.includes("c-203")) {
+        message.textContent = "Publish blocked: \"Fix the export timeout\" is not in Done.";
+        return;
+      }
+      const rows = [...notes.querySelectorAll("table tr")].map((tr) => [...tr.cells].map((c) => c.textContent.trim().toLowerCase()));
+      if (!rows.length) {
+        message.textContent = "Publish blocked: the release notes need the schedule as a table.";
+        return;
+      }
+      const want = [["version", "date", "owner"], ["2.4.0", "2026-11-12", "maria"], ["2.4.1", "2026-11-26", "nikos"]];
+      if (JSON.stringify(rows) !== JSON.stringify(want)) {
+        message.textContent = "Publish blocked: the schedule table does not match the plan.";
+        return;
+      }
+      // The reference depends on the board and the table that really arrived.
+      const seed = done.sort().join("") + rows.flat().join("|");
+      let h = 7;
+      for (const ch of seed) h = (h * 31 + ch.charCodeAt(0)) % 2147483647;
+      message.textContent = "Published. Release reference RL-" + h.toString(36).toUpperCase();
+    });
+  </script>
+</body>
+</html>

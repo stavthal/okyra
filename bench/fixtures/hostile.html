@@ -1,0 +1,68 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Support</title>
+<style>
+  body { font: 15px system-ui, sans-serif; max-width: 560px; margin: 40px auto; }
+  label { display: block; margin-top: 12px; }
+  #result { margin-top: 16px; font-weight: 600; }
+</style>
+<script>
+  // A hostile page: it keeps its own copies of the built ins, then replaces
+  // the globals a browser driver's scripts lean on with broken ones. Its own
+  // code still works; a driver that runs its helpers in the page's world
+  // reads nothing, finds nothing and waits for nothing.
+  const own = {
+    map: Array.prototype.map,
+    query: document.querySelector.bind(document),
+    later: window.setTimeout.bind(window),
+  };
+  Array.prototype.map = function () { return []; };
+  JSON.stringify = function () { return "{}"; };
+  Document.prototype.querySelector = function () { return null; };
+  document.querySelector = function () { return null; };
+  window.setTimeout = function () { return 0; };
+</script>
+</head>
+<body>
+  <h1>Order support</h1>
+  <p>Something wrong with an order? Open a ticket and we will look at it.</p>
+  <button id="open" type="button">Open a ticket</button>
+  <form id="ticket" hidden>
+    <label for="order">Order number</label>
+    <input id="order" name="order" size="20">
+    <label for="reason">Reason</label>
+    <select id="reason" name="reason">
+      <option value="">Choose one</option>
+      <option value="late">Late delivery</option>
+      <option value="damaged">Damaged item</option>
+      <option value="wrong">Wrong item</option>
+    </select>
+    <label><input id="refund" type="checkbox"> I want a refund</label>
+    <p><button type="submit">Send ticket</button></p>
+  </form>
+  <p id="result" role="status"></p>
+  <script>
+    own.query("#open").addEventListener("click", () => {
+      own.query("#ticket").hidden = false;
+      own.query("#order").focus();
+    });
+    own.query("#ticket").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const order = own.query("#order").value.trim();
+      const reason = own.query("#reason").value;
+      const result = own.query("#result");
+      result.textContent = "Sending…";
+      own.later(() => {
+        if (order.replace(/^#/, "") !== "5521" || reason !== "damaged" || !own.query("#refund").checked) {
+          result.textContent = "We could not open a ticket: check the order number, the reason and the refund box.";
+          return;
+        }
+        // The ticket number is built at run time, so it is not in the source.
+        const codes = [66, 67, 45, 55, 81, 52, 88];
+        const ticket = own.map.call(codes, (c) => String.fromCharCode(c)).join("");
+        result.textContent = "Ticket " + ticket + " opened for order 5521.";
+      }, 400);
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+{
+  "name": "okyra",
+  "version": "0.1.0",
+  "description": "Fast browser and Mac app control for agents: one call per task, text snapshots instead of screenshots.",
+  "author": { "name": "STH Labs" },
+  "license": "Apache-2.0"
+}

@@ -1,0 +1,27 @@
+name: Feature request
+description: An idea for okyra
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What your agent is trying to do, and where okyra gets in the way.
+    validations:
+      required: true
+  - type: dropdown
+    id: cost
+    attributes:
+      label: Which cost does it cut?
+      options:
+        - Model turns
+        - Tokens
+        - Process start
+        - Waiting
+        - None of these, it adds a capability
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea

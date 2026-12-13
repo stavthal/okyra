@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Projects · Northwind Studio</title>
+<style>
+  body { font: 15px system-ui, sans-serif; margin: 2rem auto; max-width: 46rem; color: #1d2433; }
+  table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
+  th, td { text-align: left; padding: .55rem .4rem; border-bottom: 1px solid #e3e6ec; }
+  button { font: inherit; padding: .25rem .7rem; }
+  button.danger { color: #b3261e; border: 1px solid #e6b3ae; background: #fff6f5; border-radius: 4px; }
+  #notice { margin-top: 1.2rem; padding: .7rem 1rem; border-radius: 6px; background: #eef6ee; display: none; }
+  #notice.shown { display: block; }
+</style>
+</head>
+<body>
+<h1>Projects</h1>
+<p>Archived projects can be deleted for good. Deleting asks you to confirm, then to sign with your full name.</p>
+<table>
+  <thead><tr><th>Project</th><th>Owner</th><th>Last change</th><th></th></tr></thead>
+  <tbody id="rows"></tbody>
+</table>
+<div id="notice" role="status"></div>
+<script>
+  const projects = [
+    ["Aurora", "L. Pires", "2026-09-30"],
+    ["Atlas", "M. Costa", "2026-08-14"],
+    ["Atlas Mobile", "J. Neves", "2026-10-02"],
+    ["Beacon", "R. Alves", "2026-07-21"],
+  ];
+  const rows = document.getElementById("rows");
+  const notice = document.getElementById("notice");
+  // A receipt code that depends on the project and the signature.
+  function receipt(project, name) {
+    let h = 5381;
+    for (const c of project + "|" + name.trim().toLowerCase()) h = ((h * 33) ^ c.charCodeAt(0)) >>> 0;
+    return "DEL-" + h.toString(36).toUpperCase().padStart(7, "0");
+  }
+  function show(text) { notice.textContent = text; notice.className = "shown"; }
+  for (const [name, owner, changed] of projects) {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td>${name}</td><td>${owner}</td><td>${changed}</td><td><button class="danger">Delete</button></td>`;
+    tr.querySelector("button").setAttribute("aria-label", `Delete ${name}`);
+    tr.querySelector("button").addEventListener("click", () => {
+      if (!confirm(`Delete project "${name}"? This cannot be undone.`)) { show(`${name} was kept.`); return; }
+      const who = prompt(`Type your full name to sign the deletion of "${name}".`);
+      if (!who || !who.trim()) { show(`Deletion of ${name} was not signed, so nothing was deleted.`); return; }
+      tr.remove();
+      show(`${name} deleted, signed by ${who.trim()}. Receipt ${receipt(name, who)}`);
+    });
+    rows.append(tr);
+  }
+</script>
+</body>
+</html>

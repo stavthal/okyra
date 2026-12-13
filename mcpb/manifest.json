@@ -1,0 +1,42 @@
+{
+  "manifest_version": "0.2",
+  "name": "okyra",
+  "display_name": "okyra",
+  "version": "@VERSION@",
+  "description": "Fast browser control for Claude: one call runs a whole plan, with compact text snapshots instead of screenshots.",
+  "long_description": "okyra drives a real Chromium browser (Chrome, Brave, Edge or Chromium) over the Chrome DevTools Protocol. Claude fills a form, clicks, waits for the page to settle and reads the result in one okyra_plan call, so a task takes fewer turns and fewer tokens than step by step browser use.\n\nBy default okyra starts its own browser window with a fresh profile. To use the browser you are signed in to, load the okyra browser extension from https://github.com/stavthal/okyra-releases and set Browser to extension.\n\nIn Cowork, ask Claude to use okyra for web tasks, or turn off other browser tools so it picks okyra.\n\nOpen source under the Apache License 2.0.",
+  "author": {
+    "name": "STH Labs",
+    "url": "https://sthlabs.net"
+  },
+  "homepage": "https://okyra.sthlabs.net",
+  "documentation": "https://okyra.sthlabs.net/docs/mcp/",
+  "license": "Apache-2.0",
+  "keywords": ["browser", "automation", "chromium", "cdp", "agents", "cowork"],
+  "icon": "icon.png",
+  "server": {
+    "type": "binary",
+    "entry_point": "server/okyra",
+    "mcp_config": {
+      "command": "${__dirname}/server/okyra",
+      "args": ["mcp"],
+      "env": {
+        "OKYRA_CONNECT": "${user_config.browser}",
+        "OKYRA_HEADFUL": "1"
+      }
+    }
+  },
+  "tools": [],
+  "user_config": {
+    "browser": {
+      "type": "string",
+      "title": "Browser",
+      "description": "Leave empty and okyra starts its own browser window. Write extension to drive your signed in browser through the okyra extension, or brave, chrome or edge to attach over remote debugging.",
+      "required": false,
+      "default": ""
+    }
+  },
+  "compatibility": {
+    "platforms": ["darwin"]
+  }
+}

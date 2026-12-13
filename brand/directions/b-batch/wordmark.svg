@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 92 38" width="92" height="38" role="img" aria-label="okyra">
+  <title>okyra</title>
+  <g transform="translate(1 29)" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="butt" stroke-linejoin="miter">
+    <path transform="translate(0 0)" d="M4 -14V-6Q4 -2 8 -2H10Q14 -2 14 -6V-14Q14 -18 10 -18H8Q4 -18 4 -14Z"/>
+    <path transform="translate(18 0)" d="M4 -28V0M4 -9H9L14 -18M9 -9L14 0"/>
+    <path transform="translate(36 0)" d="M4 -20V-6Q4 -2 8 -2H14M14 -20V2Q14 6 10 6H4"/>
+    <path transform="translate(54 0)" d="M6 -20V0M6 -14Q6 -18 10 -18H14V-14M3 -2H11"/>
+    <path transform="translate(72 0)" d="M5 -18H10Q14 -18 14 -14V0M14 -11H8Q4 -11 4 -7V-6Q4 -2 8 -2H14"/>
+  </g>
+</svg>

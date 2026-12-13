@@ -1,0 +1,20 @@
+Studio rota, week of 30 November 2026
+
+Monday
+  09:00  Stand up, Room 2A
+  14:00  Hiring panel, Room 3C
+
+Tuesday
+  10:30  Design review, Room 1B
+  16:00  Sprint planning, Room 2A
+
+Wednesday
+  11:00  Vendor call, Room 4A
+
+Thursday
+  09:30  Stand up, Room 2A
+  15:30  Design review, Room 4B
+  17:00  Release check, Room 3C
+
+Friday
+  12:00  Team lunch, Atrium

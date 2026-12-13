@@ -1,0 +1,37 @@
+name: Bug report
+description: Something okyra does wrong
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: The command or plan you ran and the output you got.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: okyra version or commit
+      placeholder: okyra --version, or the git commit
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and OS
+      placeholder: Chrome 140 on macOS 26
+    validations:
+      required: true
+  - type: textarea
+    id: page
+    attributes:
+      label: Page to reproduce
+      description: A public URL or a small HTML file that shows the problem. Leave out anything private.

@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Staff directory</title>
+<style>body{font-family:sans-serif;margin:30px;max-width:720px}li{margin:6px 0}.meta{color:#666}</style></head>
+<body><h1>Staff directory</h1>
+<form id="search" role="search"><label>Name <input name="q" type="search" placeholder="Search by name"></label> <button>Search</button></form>
+<p id="status">Type a name and press Search.</p>
+<ul id="results"></ul>
+<script src="staff.js"></script>
+<script>
+document.getElementById('search').onsubmit=e=>{ e.preventDefault(); const q=new FormData(e.target).get('q').trim().toLowerCase();
+ document.getElementById('status').textContent='Searching...'; document.getElementById('results').innerHTML='';
+ setTimeout(()=>{ const hits=q?STAFF.filter(p=>p.name.toLowerCase().includes(q)):[];
+  document.getElementById('status').textContent=hits.length+' people found';
+  document.getElementById('results').innerHTML=hits.map(p=>`<li><a href="profile.html?id=${p.id}">${p.name}</a> <span class="meta">${p.dept}</span></li>`).join(''); },500); };
+</script></body></html>

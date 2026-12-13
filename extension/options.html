@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>okyra</title>
+    <style>
+      :root { color-scheme: light dark; font: 15px/1.5 system-ui, sans-serif; }
+      body { max-width: 34rem; margin: 2rem auto; padding: 0 1rem; }
+      label { display: block; margin: 1rem 0 0.25rem; font-weight: 600; }
+      input { width: 100%; box-sizing: border-box; padding: 0.4rem; font: 13px ui-monospace, monospace; }
+      button { margin-top: 1rem; padding: 0.4rem 1.2rem; }
+      code { font: 13px ui-monospace, monospace; }
+      #status { font-weight: 600; }
+      #status[data-state="connected"] { color: #15803d; }
+      #status[data-state="refused"], #status[data-state="no-token"] { color: #b91c1c; }
+      .hint { opacity: 0.75; font-size: 13px; }
+      .check { display: flex; gap: 0.5rem; align-items: center; font-weight: 600; margin-top: 1.5rem; }
+      .check input { width: auto; }
+      #try { margin: 0 0 0 0.5rem; padding: 0.2rem 0.8rem; }
+    </style>
+  </head>
+  <body>
+    <h1>okyra</h1>
+    <p>Status: <span id="status">starting</span></p>
+    <form id="form">
+      <label for="token">Token</label>
+      <input id="token" type="password" autocomplete="off" spellcheck="false" />
+      <p class="hint">Run <code>okyra extension-token | pbcopy</code> and paste it here. It never leaves this computer.</p>
+      <label for="port">Port</label>
+      <input id="port" type="number" min="1" max="65535" />
+      <p class="hint">okyra listens on 127.0.0.1 at this port. Change it only together with <code>OKYRA_CONNECT=extension:&lt;port&gt;</code>.</p>
+      <button type="submit">Save</button> <span id="saved"></span>
+    </form>
+    <h2>Status overlay</h2>
+    <p class="hint">In extension mode, a tab okyra drives shows an orange border while okyra works and a pulsing blue one while it waits for you.</p>
+    <label class="check"><input id="chime" type="checkbox" /> Chime when okyra waits for you</label>
+    <p class="hint">Off by default. <button id="try" type="button">Play it</button></p>
+    <h2>When you take over</h2>
+    <p class="hint">When you click, type or scroll in a tab okyra drives, okyra pauses there and the border turns green. It carries on once you stop for this long, or when you click Give back.</p>
+    <label class="check">Give back after <input id="takeover-idle" type="number" min="2" max="600" step="1" /> seconds idle</label>
+    <script type="module" src="options.js"></script>
+  </body>
+</html>

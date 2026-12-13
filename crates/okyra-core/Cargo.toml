@@ -1,0 +1,14 @@
+[package]
+name = "okyra-core"
+description = "The port every okyra surface implements: browser pages, Mac apps"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde_json = "1"
+thiserror = "2"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt"] }

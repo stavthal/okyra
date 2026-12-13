@@ -1,0 +1,66 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Weather</title>
+<style>
+  body { font-family: sans-serif; margin: 20px; }
+  circle.dot { fill: #c33; cursor: pointer; }
+  #tooltip { position: absolute; background: #000; color: #fff; padding: 2px 6px; pointer-events: none; }
+  .help { position: relative; border-bottom: 1px dotted; }
+  .help .bubble { display: none; position: absolute; top: 1.4em; left: 0; background: #ffd; }
+  .help:hover .bubble { display: block; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  #note { margin-top: 12px; }
+</style></head>
+<body>
+  <h1>Noon temperature</h1>
+  <p id="week">Week 1</p>
+  <svg id="plot" width="320" height="120"></svg>
+  <button id="next">Next week</button>
+  <div id="note">Click a point for the forecast.</div>
+  <p><span class="help">Feels like<span class="bubble">Feels like adds wind and humidity.</span></span></p>
+  <p><button id="refresh" aria-describedby="refresh-help">Refresh</button>
+     <span id="refresh-help" class="sr">Fetches readings from all stations.</span></p>
+  <p><abbr id="uv" title="Ultraviolet index">UV</abbr> <span id="plain">No tooltip here</span></p>
+  <div id="tooltip" hidden></div>
+  <script>
+    const WEEKS = [
+      [["Lisbon", 24], ["Porto", 19], ["Faro", 27]],
+      [["Lisbon", 22], ["Porto", 17], ["Faro", 25]],
+      [["Lisbon", 21], ["Porto", 16], ["Faro", 23]],
+    ];
+    const FORECAST = { Lisbon: "Sunny", Porto: "Showers", Faro: "Clear" };
+    const plot = document.getElementById("plot");
+    const tip = document.getElementById("tooltip");
+    const note = document.getElementById("note");
+    let week = 0;
+    function draw() {
+      document.getElementById("week").textContent = "Week " + (week + 1);
+      plot.innerHTML = WEEKS[week].map(([city, t], i) =>
+        `<circle class="dot" cx="${40 + i * 100}" cy="${110 - t * 3}" r="12"></circle>`).join("");
+      plot.querySelectorAll("circle").forEach((dot, i) => {
+        const [city, t] = WEEKS[week][i];
+        let timer;
+        // Shown after a short delay, as many chart libraries do.
+        dot.addEventListener("mouseenter", (e) => {
+          timer = setTimeout(() => {
+            tip.textContent = `${city}: ${t} °C`;
+            tip.style.left = e.pageX + 10 + "px";
+            tip.style.top = e.pageY - 20 + "px";
+            tip.hidden = false;
+          }, 300);
+        });
+        dot.addEventListener("mouseleave", () => { clearTimeout(timer); tip.hidden = true; });
+        dot.addEventListener("click", () => {
+          note.textContent = "Loading...";
+          setTimeout(() => { note.textContent = `${city} forecast: ${FORECAST[city]}`; }, 250);
+        });
+      });
+    }
+    document.getElementById("next").onclick = () => {
+      if (week < WEEKS.length - 1) { week++; draw(); }
+      if (week === WEEKS.length - 1) document.getElementById("next").disabled = true;
+    };
+    draw();
+  </script>
+</body>
+</html>

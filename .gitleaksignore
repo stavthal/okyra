@@ -1,0 +1,4 @@
+# Reviewed 2026-12-13, public by design.
+# Chrome extension public key (fixes the extension id), not a secret.
+9c1ece34065b633a51490a1230dd00227e15c472:extension/manifest.json:generic-api-key:3
+extension/manifest.json:generic-api-key:3

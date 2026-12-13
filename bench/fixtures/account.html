@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Acme Portal: your account</title>
+<style>body { font: 15px/1.5 system-ui, sans-serif; max-width: 480px; margin: 60px auto; color: #222; }</style>
+<script>
+  // Only after the sign in on signin.html (bench task t23).
+  if (sessionStorage.getItem("acme-signed-in") !== "dana") location.replace("signin.html");
+</script>
+</head>
+<body>
+<h1>Your account</h1>
+<p>Welcome back, Dana Reyes.</p>
+<dl>
+  <dt>Plan</dt><dd>Business, billed yearly</dd>
+  <dt>Account code</dt><dd id="code"></dd>
+</dl>
+<button type="button" onclick="sessionStorage.clear(); location.href = 'signin.html'">Sign out</button>
+<script>
+  // Built at run time, so the page source alone does not give it away.
+  document.getElementById("code").textContent = ["ACC", 5 * 11 + 3 + "K3", "TQ"].join("-");
+</script>
+</body>
+</html>

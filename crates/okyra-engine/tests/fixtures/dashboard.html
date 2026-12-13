@@ -1,0 +1,14 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Dashboard</title></head>
+<body>
+  <h1 id="hello"></h1>
+  <p>Balance <span class="balance"></span></p>
+  <script>
+    const user = new URLSearchParams(location.search).get("user");
+    hello.textContent = "Welcome " + user;
+    // Filled a moment after load, like an app rendering fetched data.
+    setTimeout(() => { document.querySelector(".balance").textContent = "€1,240"; }, 50);
+  </script>
+</body>
+</html>

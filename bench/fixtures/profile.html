@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Profile</title>
+<style>body{font-family:sans-serif;margin:30px;max-width:720px}dt{font-weight:bold}</style></head>
+<body><p><a href="directory.html">Back to directory</a></p><main id="card">Loading...</main>
+<script src="staff.js"></script>
+<script>
+const id=+new URLSearchParams(location.search).get('id'); const p=STAFF.find(x=>x.id===id);
+setTimeout(()=>{ document.getElementById('card').innerHTML=p?`<h1>${p.name}</h1><dl><dt>Department</dt><dd>${p.dept}</dd><dt>Office</dt><dd>${p.office}</dd><dt>Manager</dt><dd>${p.manager}</dd><dt>Phone extension</dt><dd>${p.ext}</dd></dl>`:'<h1>Not found</h1>'; document.title=p?p.name:'Not found'; },300);
+</script></body></html>

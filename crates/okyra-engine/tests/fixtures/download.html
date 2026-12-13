@@ -1,0 +1,20 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>okyra download fixture</title></head>
+<body>
+  <!-- Like an invoice page: the button makes the file and downloads it. -->
+  <button id="invoice">Download invoice</button>
+  <button id="nothing">Does nothing</button>
+  <script>
+    invoice.addEventListener("click", () => {
+      const blob = new Blob(["%PDF-1.4 invoice 7\n"], { type: "application/pdf" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "invoice-7.pdf";
+      document.body.append(a);
+      a.click();
+      a.remove();
+    });
+  </script>
+</body>
+</html>

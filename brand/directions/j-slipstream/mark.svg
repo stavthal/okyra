@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="okyra mark, direction j, slipstream">
+  <title>okyra mark, direction j, slipstream</title>
+  <mask id="okyra-j-mark" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64">
+    <rect x="0" y="0" width="64" height="64" fill="#fff"/>
+    <path fill="#000" d="M-4 15H52L48 23H-8ZM-4 41H26L22 49H-8Z"/>
+  </mask>
+  <path fill="currentColor" mask="url(#okyra-j-mark)" d="M34 4a28 28 0 1 1 -0.01 0Z M34 20a12 12 0 1 0 0.01 0Z"/>
+</svg>

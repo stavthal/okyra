@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" role="img" aria-label="okyra mark, direction i, ship, small">
+  <title>okyra mark, direction i, ship, small</title>
+  <path class="hull" fill="currentColor" d="M1 14H4.5L9.5 21H25L31 24.5L25 28H7Z"/>
+  <path class="sail" fill="currentColor" d="M17 4H29L22 18H10Z"/>
+</svg>

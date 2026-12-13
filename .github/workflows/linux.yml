@@ -1,0 +1,113 @@
+# x86_64 Linux check on a real x86_64 runner (task D2): lint and tests
+# against Debian's Chromium, the static musl binary built as in
+# scripts/build-linux.sh, and a smoke plan with that binary in a plain
+# debian:bookworm container and on the Ubuntu host.
+name: linux
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: never
+  TARGET: x86_64-unknown-linux-musl
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    # The image scripts/build-linux.sh builds in.
+    container: rust:1-bookworm
+    env:
+      # Root in a container: Chromium's sandbox cannot start.
+      OKYRA_NO_SANDBOX: "1"
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install Chromium
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq chromium file >/dev/null
+          chromium --version
+          uname -m
+      - name: Toolchain
+        run: |
+          rustup component add clippy rustfmt
+          rustup target add "$TARGET"
+          rustc --version
+      - uses: Swatinem/rust-cache@v2
+      - name: Format
+        run: cargo fmt --check
+      - name: Clippy
+        run: cargo clippy --all-targets --locked -- -D warnings
+      - name: Test
+        run: |
+          cargo test --locked -- --nocapture 2>&1 | tee test.log
+          test "${PIPESTATUS[0]}" -eq 0
+          # A test without Chromium skips and passes, so make sure none did.
+          if grep -q "skipped: no Chromium" test.log; then exit 1; fi
+          grep "^test result:" test.log
+        shell: bash
+      - name: Build static binary
+        env:
+          CARGO_PROFILE_RELEASE_STRIP: "true"
+          CARGO_PROFILE_RELEASE_LTO: "true"
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "1"
+        run: |
+          cargo build --release --locked -p okyra --target "$TARGET"
+          bin="target/$TARGET/release/okyra"
+          file "$bin"
+          file "$bin" | grep -qE "statically linked|static-pie linked"
+          ls -l "$bin"
+          scripts/package.sh "$bin" "$TARGET"
+          cp "$bin" dist/okyra
+      - name: Smoke in the build container
+        run: scripts/smoke.sh dist/okyra
+      - uses: actions/upload-artifact@v4
+        with:
+          name: okyra-x86_64-linux
+          path: dist/
+          retention-days: 7
+
+  bookworm-smoke:
+    needs: build-test
+    runs-on: ubuntu-latest
+    container: debian:bookworm
+    env:
+      OKYRA_NO_SANDBOX: "1"
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install Chromium
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq chromium >/dev/null
+          chromium --version
+          ldd --version | head -1
+      - uses: actions/download-artifact@v4
+        with:
+          name: okyra-x86_64-linux
+          path: dist/
+      - name: Smoke with the static binary
+        run: |
+          chmod +x dist/okyra
+          scripts/smoke.sh dist/okyra
+
+  host-smoke:
+    needs: build-test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: okyra-x86_64-linux
+          path: dist/
+      - name: Smoke on the Ubuntu host with its Chrome, sandbox on
+        run: |
+          chmod +x dist/okyra
+          google-chrome --version
+          # Ubuntu 24.04 blocks the unprivileged user namespaces Chrome's
+          # sandbox needs; allow them so the sandbox runs, not turned off.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          scripts/smoke.sh dist/okyra

@@ -1,0 +1,19 @@
+<!doctype html>
+<title>dialogs</title>
+<button id="delete">Delete</button>
+<button id="hello">Hello</button>
+<button id="guard">Guard</button>
+<p id="out">ready</p>
+<script>
+  const out = document.getElementById("out");
+  document.getElementById("delete").onclick = () => {
+    if (!confirm("Delete invoice 7?")) { out.textContent = "kept"; return; }
+    const name = prompt("Your name, to sign the deletion", "guest");
+    out.textContent = name === null ? "unsigned" : "deleted by " + name;
+  };
+  document.getElementById("hello").onclick = () => { alert("Hello there"); out.textContent = "greeted"; };
+  document.getElementById("guard").onclick = () => {
+    addEventListener("beforeunload", (e) => { e.preventDefault(); e.returnValue = ""; });
+    out.textContent = "guarded";
+  };
+</script>

@@ -1,0 +1,879 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>okyra hero explainer (W3)</title>
+<style>
+  html, body { margin: 0; background: #0e1013; overflow: hidden; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script src="lib/motion.js"></script>
+<script>
+/*
+ * okyra landing hero explainer, task W3.
+ * Concept: every browser step costs an agent a model turn; okyra packs the steps into one call.
+ * The race runs on a turn axis, never on a clock: no wall clock claims are allowed.
+ * Claims and wording: docs/SAVINGS.md and an internal comparative advertising review, as worded
+ * on the landing (okyra-landing/src/data/content.ts). Terminal text is real okyra output captured
+ * on 2026-10-14 against crates/okyra-engine/tests/fixtures/order.html.
+ * Contract: window.DURATION and window.seek(t); every pixel is a pure function of t.
+ */
+const { clamp, lerp, phase, ease, spring, tw, rnd, C, rgba, roundRect, strokePartial, setFont, layoutText, drawWords, wordIn, grainTiles, loopNoise, bump, SANS, MONO } = M;
+
+window.DURATION = 36;
+
+const canvas = document.getElementById('c');
+const ctx = M.setupCanvas(canvas);
+const W = canvas.width, H = canvas.height;
+const P = H > W; // portrait social cut
+const VW = P ? 1080 : 1920;
+const k = W / VW;
+const VH = H / k;
+const CX = VW / 2;
+const grain = grainTiles(4, 256);
+
+const HEX = {
+  ink: '#0E1013', ink2: '#16191E', ink3: '#1F2329', snow: '#F2F2EE', mist: '#9AA0A8',
+  graphite: '#5B616B', lime: '#C5F135',
+};
+
+// ---------------------------------------------------------------- real okyra output
+const SNAP_CMD = '$ okyra snapshot';
+const SNAP = [
+  'page "Order" http://127.0.0.1:8771/order.html',
+  'scroll 0 of 819',
+  'form:',
+  '  textbox "Customer name:" @e1 = "Old name"',
+  '  text "Size"',
+  '  radio "Small" @e2',
+  '  radio "Medium" @e3',
+  '  checkbox "Onion" @e4',
+  '  combobox "Crust" @e5 = "Thin"',
+  '  textbox "Delivery time:" @e6',
+  '  button "Submit order" @e7',
+];
+const RUN_CMD = '$ okyra run plan.json';
+const PLAN = [
+  '{ "steps": [',
+  '  { "action": "type", "target": "@e1", "text": "Ana Silva" },',
+  '  { "action": "click", "target": "@e3" },',
+  '  { "action": "click", "target": "@e4" },',
+  '  { "action": "select", "target": "@e5", "value": "Deep pan" },',
+  '  { "action": "type", "target": "@e6", "text": "19:30" },',
+  '  { "action": "click", "target": "@e7" },',
+  '  { "action": "text", "target": "#out", "name": "order" }',
+  '] }',
+];
+const RESULT = [
+  '{',
+  '  "last": "custname=Ana+Silva&size=medium&topping=onion&crust=deep&delivery=19%3A30",',
+  '  "ok": true,',
+  '  "results": {',
+  '    "order": "custname=Ana+Silva&size=medium&topping=onion&crust=deep&delivery=19%3A30"',
+  '  },',
+  '  "steps_run": 7',
+  '}',
+];
+
+// ---------------------------------------------------------------- brand lockup (brand/final/lockup.svg)
+const MARK = new Path2D('M2 5C12 9 23 20.7 30.53 17.96A16 16 0 0 1 50.5 26.24L61 32.5L51.04 38.47A16 16 0 0 1 30.53 48.04C27 51 24 54 19 57C22 51 24 43 29.07 37A8 8 0 1 0 29.45 28.41C22 21 12 11 2 5Z');
+const WORD = [
+  [0, 'M2.45 -10a7.55 7.55 0 1 0 15.1 0a7.55 7.55 0 1 0 -15.1 0'],
+  [23.5, 'M2.75 -28V0M2.75 -6L13.75 -18M7.35 -11L14.75 0'],
+  [44.5, 'M2.75 -20L10.25 -1M17.75 -20C14 -8 10 3.5 -1 8.5'],
+  [68.5, 'M2.75 -20V0M2.75 -8C2.75 -15 6.25 -17.25 12.75 -17.25'],
+  [84.75, 'M2.75 -10a7.25 7.25 0 1 0 14.5 0a7.25 7.25 0 1 0 -14.5 0M17.25 -20V0'],
+].map(([x, d]) => [x, new Path2D(d)]);
+const LOCKUP_W = 164 / 40; // width per unit of height
+
+// Lockup with its top left at (x, y), h tall. reveal 0..1 draws the mark then the letters.
+function lockup(x, y, h, color, alpha = 1, reveal = 1) {
+  if (alpha <= 0.002) return;
+  const s = h / 40;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(s, s);
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = color;
+  ctx.strokeStyle = color;
+  const pm = clamp(reveal / 0.45);
+  if (pm > 0) {
+    ctx.save();
+    ctx.translate(0, 1); ctx.scale(0.6, 0.6);
+    ctx.translate(32, 32); ctx.scale(lerp(0.6, 1, ease.outBack(pm)), lerp(0.6, 1, ease.outBack(pm))); ctx.translate(-32, -32);
+    ctx.globalAlpha = alpha * clamp(pm * 2);
+    ctx.fill(MARK);
+    ctx.restore();
+  }
+  ctx.translate(48, 29);
+  ctx.transform(1, 0, Math.tan(-14 * Math.PI / 180), 1, 0, 0);
+  ctx.lineWidth = 4.75; ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
+  WORD.forEach(([dx, path], i) => {
+    const p = clamp((reveal - 0.3 - i * 0.1) / 0.3);
+    if (p <= 0) return;
+    ctx.save();
+    ctx.globalAlpha = alpha * ease.outCubic(p);
+    ctx.translate(dx, (1 - ease.outCubic(p)) * 10);
+    ctx.stroke(path);
+    ctx.restore();
+  });
+  ctx.restore();
+}
+
+// ---------------------------------------------------------------- text helpers
+// Kinetic headline: per word masked rise, spring scale, blur to sharp; exit lifts and blurs.
+function head(t, text, o) {
+  const L = layoutText(ctx, text, { size: o.size, maxW: o.maxW, weight: o.weight || 800, tracking: o.tracking ?? -0.04, lh: o.lh || 1.06, minSize: o.minSize || 36 });
+  drawWords(ctx, L, o.x, o.y, (w) => {
+    const a = wordIn(t, o.tIn, w.i, o.stagger ?? 0.07, 0.6);
+    if (a.p <= 0) return null;
+    const out = o.tOut != null ? ease.inCubic(phase(t, o.tOut + w.i * 0.025, o.tOut + w.i * 0.025 + 0.38)) : 0;
+    if (out >= 1) return null;
+    const base = { reveal: a.reveal, scale: a.scale, alpha: (1 - out) * (o.alpha ?? 1), dy: -out * L.size * 0.7, blur: out * 14, color: HEX.snow };
+    return Object.assign(base, o.style ? o.style(w, a) : {});
+  });
+  return L;
+}
+
+// Plain single line text with a fade and rise.
+function line(t, text, x, y, o) {
+  const a = ease.outCubic(phase(t, o.tIn, o.tIn + 0.5));
+  const out = o.tOut != null ? ease.inCubic(phase(t, o.tOut, o.tOut + 0.35)) : 0;
+  const al = a * (1 - out) * (o.alpha ?? 1);
+  if (al <= 0.002) return 0;
+  ctx.save();
+  setFont(ctx, o.weight || 500, o.size, o.tracking ?? -0.01, o.fam || SANS);
+  ctx.textAlign = o.align || 'center';
+  ctx.textBaseline = 'alphabetic';
+  ctx.globalAlpha = al;
+  ctx.fillStyle = o.color || HEX.mist;
+  if (a < 1 || out > 0) ctx.filter = `blur(${((1 - a) * 6 + out * 8).toFixed(1)}px)`;
+  ctx.fillText(text, x, y + (1 - a) * o.size * 0.5 - out * o.size * 0.5);
+  const w = ctx.measureText(text).width;
+  ctx.restore();
+  return w;
+}
+
+// Per character colour classes for terminal lines: commands, JSON and snapshot outlines.
+function classify(s) {
+  const out = new Array(s.length).fill(HEX.mist);
+  if (s.startsWith('$ ')) { out[0] = HEX.lime; for (let i = 1; i < s.length; i++) out[i] = HEX.snow; return out; }
+  let i = 0;
+  while (i < s.length) {
+    const ch = s[i];
+    if (ch === '"') {
+      let j = i + 1;
+      while (j < s.length && s[j] !== '"') j++;
+      const str = s.slice(i, j + 1);
+      let n = j + 1; while (s[n] === ' ') n++;
+      const isKey = s[n] === ':';
+      const col = /@e\d/.test(str) ? HEX.lime : isKey ? HEX.mist : HEX.snow;
+      for (let q = i; q <= j && q < s.length; q++) out[q] = col;
+      i = j + 1; continue;
+    }
+    const ref = /^@e\d+/.exec(s.slice(i));
+    if (ref) { for (let q = 0; q < ref[0].length; q++) out[i + q] = HEX.lime; i += ref[0].length; continue; }
+    const lit = /^(true|false|\d+)\b/.exec(s.slice(i));
+    if (lit && (i === 0 || /[\s:]/.test(s[i - 1]))) { for (let q = 0; q < lit[0].length; q++) out[i + q] = HEX.lime; i += lit[0].length; continue; }
+    if (/[{}\[\],:=]/.test(ch)) out[i] = HEX.graphite;
+    i++;
+  }
+  return out;
+}
+
+// Wrap a line by characters (terminals wrap long strings), keeping colour classes.
+function wrapLine(s, maxChars) {
+  const cls = classify(s);
+  const parts = [];
+  for (let i = 0; i < s.length || i === 0; i += maxChars) parts.push({ s: s.slice(i, i + maxChars), c: cls.slice(i, i + maxChars) });
+  return parts;
+}
+
+function drawCode(part, x, y, size, alpha = 1, upto = Infinity) {
+  ctx.save();
+  setFont(ctx, 400, size, 0, MONO);
+  ctx.textAlign = 'left';
+  const cw = ctx.measureText('M').width;
+  const n = Math.min(part.s.length, upto);
+  let i = 0;
+  while (i < n) {
+    let j = i; while (j < n && part.c[j] === part.c[i]) j++;
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = part.c[i];
+    ctx.fillText(part.s.slice(i, j), x + i * cw, y);
+    i = j;
+  }
+  ctx.restore();
+  return cw;
+}
+
+function monoW(size) { setFont(ctx, 400, size, 0, MONO); return ctx.measureText('M').width; }
+
+// ---------------------------------------------------------------- shapes
+function pill(x, y, w, h, fill, stroke, alpha = 1) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  roundRect(ctx, x, y, w, h, h / 2);
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 2; ctx.stroke(); }
+  ctx.restore();
+}
+
+function check(x, y, s, p, color = HEX.lime, lw = 0.16, alpha = 1) {
+  if (p <= 0 || alpha <= 0.002) return;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.strokeStyle = color; ctx.lineWidth = s * lw; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  strokePartial(ctx, [[x - s * 0.42, y + s * 0.02], [x - s * 0.12, y + s * 0.3], [x + s * 0.45, y - s * 0.32]], ease.outCubic(p));
+  ctx.restore();
+}
+
+// Terminal window. rect {x, y, w, h}; body(ctx, inner) draws the content clipped to the body.
+function terminal(r, alpha, title, body) {
+  if (alpha <= 0.002) return;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = 80; ctx.shadowOffsetY = 30;
+  roundRect(ctx, r.x, r.y, r.w, r.h, 20);
+  ctx.fillStyle = HEX.ink2; ctx.fill();
+  ctx.shadowColor = 'transparent';
+  ctx.strokeStyle = 'rgba(242,242,238,0.10)'; ctx.lineWidth = 2; ctx.stroke();
+  const bar = Math.min(58, r.h * 0.4);
+  ctx.save();
+  roundRect(ctx, r.x, r.y, r.w, r.h, 20); ctx.clip();
+  ctx.fillStyle = 'rgba(255,255,255,0.025)'; ctx.fillRect(r.x, r.y, r.w, bar);
+  ctx.fillStyle = HEX.ink3; ctx.fillRect(r.x, r.y + bar, r.w, 2);
+  for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(r.x + 30 + i * 24, r.y + bar / 2, 7, 0, M.TAU); ctx.fillStyle = HEX.ink3; ctx.fill(); }
+  if (title && r.w > 400) {
+    setFont(ctx, 400, 22, 0, MONO); ctx.fillStyle = HEX.mist; ctx.textAlign = 'left';
+    ctx.fillText(title, r.x + 120, r.y + bar / 2 + 8);
+  }
+  ctx.beginPath(); ctx.rect(r.x, r.y + bar + 2, r.w, r.h - bar - 2); ctx.clip();
+  body({ x: r.x, y: r.y + bar + 2, w: r.w, h: r.h - bar - 2 });
+  ctx.restore();
+  ctx.restore();
+}
+
+const lerpRect = (a, b, p) => ({ x: lerp(a.x, b.x, p), y: lerp(a.y, b.y, p), w: lerp(a.w, b.w, p), h: lerp(a.h, b.h, p) });
+
+// ---------------------------------------------------------------- layout per aspect
+const LY = P ? {
+  b1: { y: 520, size: 92, maxW: 960, chipY: 860, chipW: 148, chipH: 66, chipGap: 14, chipFont: 24 },
+  race: { titleY: 230, titleSize: 72, x0: 70, x1: 1010, laneY: [500, 860], trackH: 104, labelSize: 34, lockH: 40, countSize: 64, chipFont: 22, costSize: 32, noteY: 1110 },
+  snap: { textY: 210, size: 84, sub: 46, term: { x: 50, y: 400, w: 980, h: 700 }, font: 28, lh: 46, capY: 1150 },
+  plan: { titleY: 210, size: 92, term: { x: 40, y: 380, w: 1000, h: 800 }, font: 20, lh: 30, stacked: true, capY: 1226 },
+  stat: { numX: 540, numY: 400, numSize: 250, labelY: 500, labelSize: 62, subY: 570, subSize: 38, allY: 626, barX0: 80, barX1: 1000, barY: [790, 960], barH: 64, eyebrowY: 200 },
+  end: { y: 470, size: 74, maxW: 940, urlSize: 38, lockH: 120 },
+  strip: { size: 25, maxW: 960, bottom: 70, lh: 34 },
+} : {
+  b1: { y: 430, size: 150, maxW: 1700, chipY: 740, chipW: 190, chipH: 72, chipGap: 22, chipFont: 28 },
+  race: { titleY: 170, titleSize: 92, x0: 250, x1: 1670, laneY: [345, 645], trackH: 116, labelSize: 38, lockH: 44, countSize: 72, chipFont: 28, costSize: 34, noteY: 880 },
+  snap: { textX: 470, textY: 470, size: 96, sub: 52, term: { x: 880, y: 170, w: 940, h: 700 }, font: 30, lh: 48, capY: 930 },
+  plan: { titleY: 180, size: 110, term: { x: 120, y: 290, w: 1680, h: 610 }, font: 23, lh: 38, stacked: false, capY: 950 },
+  stat: { numX: 560, numY: 560, numSize: 300, labelY: 680, labelSize: 66, subY: 752, subSize: 40, allY: 812, barX0: 1060, barX1: 1780, barY: [430, 650], barH: 76, eyebrowY: 300 },
+  end: { y: 420, size: 88, maxW: 1500, urlSize: 46, lockH: 150 },
+  strip: { size: 27, maxW: 1640, bottom: 52, lh: 36 },
+};
+
+// ---------------------------------------------------------------- timeline
+const T = {
+  whip: [3.15, 3.75],
+  turn0: 5.0, turnGap: 0.85,
+  morph: [12.0, 12.9],
+  snapIn: 12.7,
+  toPlan: [17.2, 18.0],
+  collapse: [23.2, 24.0],
+  cost: 26.8,
+  wipe: [29.9, 30.6],
+  cta: 32.6,
+  fadeOut: [35.5, 36.0],
+};
+const turnAt = (n) => T.turn0 + (n - 1) * T.turnGap; // n may be fractional
+
+// ---------------------------------------------------------------- atmosphere
+function background(t) {
+  ctx.setTransform(k, 0, 0, k, 0, 0);
+  ctx.fillStyle = HEX.ink; ctx.fillRect(0, 0, VW, VH);
+  const bx = VW * (0.72 + 0.08 * loopNoise(t / 36, 3, 1, 2));
+  const by = VH * (0.18 + 0.06 * loopNoise(t / 36, 5, 1, 2));
+  let g = ctx.createRadialGradient(bx, by, 0, bx, by, VW * 0.55);
+  g.addColorStop(0, rgba(C.lime, 0.085)); g.addColorStop(1, rgba(C.lime, 0));
+  ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
+  const b2x = VW * (0.18 + 0.06 * loopNoise(t / 36, 9, 1, 2)), b2y = VH * 0.92;
+  g = ctx.createRadialGradient(b2x, b2y, 0, b2x, b2y, VW * 0.45);
+  g.addColorStop(0, rgba(C.lime, 0.04)); g.addColorStop(1, rgba(C.lime, 0));
+  ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
+  // Dot field with slow parallax.
+  const step = 48, ox = (t * 6) % step, oy = (t * 3) % step;
+  ctx.fillStyle = 'rgba(242,242,238,0.045)';
+  for (let y = -step + oy; y < VH + step; y += step) for (let x = -step + ox; x < VW + step; x += step) ctx.fillRect(x, y, 2, 2);
+}
+
+function finish(t) {
+  ctx.setTransform(k, 0, 0, k, 0, 0);
+  const g = ctx.createRadialGradient(CX, VH / 2, Math.min(VW, VH) * 0.35, CX, VH / 2, Math.max(VW, VH) * 0.8);
+  g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.5)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = 0.03;
+  ctx.drawImage(grain[Math.floor(t * 15) % grain.length], 0, 0, W, H);
+  ctx.globalAlpha = 1;
+  // Loop seam: in from ink, out to ink.
+  const f = Math.max(1 - phase(t, 0, 0.35), phase(t, T.fadeOut[0], T.fadeOut[1]));
+  if (f > 0) { ctx.fillStyle = `rgba(14,16,19,${f})`; ctx.fillRect(0, 0, W, H); }
+}
+
+function camera(t) {
+  // Each beat pushes in and settles back to rest at its edges, so cuts never jump.
+  const BEATS = [[0, T.whip[0]], [T.whip[1] - 0.1, T.morph[0]], [T.morph[1], T.toPlan[0]], [T.toPlan[1], T.collapse[0]], [T.collapse[1], T.wipe[0]], [T.wipe[1], 36]];
+  let push = 1.01;
+  for (const [a, b] of BEATS) push += 0.06 * Math.sin(Math.PI * phase(t, a, b));
+  const dive = bump(t, T.morph[0], T.morph[1], T.morph[1], T.morph[1] + 0.6) * 0.04;
+  const s = push + dive;
+  const x = 16 * loopNoise(t / 36, 1, 4, 2), y = 10 * loopNoise(t / 36, 2, 4, 2);
+  const r = 0.003 * loopNoise(t / 36, 4, 3, 2);
+  ctx.setTransform(k, 0, 0, k, 0, 0);
+  ctx.translate(CX, VH / 2); ctx.scale(s, s); ctx.rotate(r); ctx.translate(-CX + x, -VH / 2 + y);
+}
+
+// ---------------------------------------------------------------- beat 1: the problem
+function beat1(t, oy, blur) {
+  if (t > T.whip[1] + 0.05) return;
+  const b = LY.b1;
+  ctx.save();
+  ctx.translate(0, oy);
+  if (blur > 0.3) ctx.filter = `blur(${blur.toFixed(1)}px)`;
+  head(t, 'Every browser step\nis another model turn.', {
+    x: CX, y: b.y, size: b.size, maxW: b.maxW, tIn: 0.3, stagger: 0.09,
+    style: (w) => {
+      if (w.text === 'model' || w.text === 'turn.') {
+        const punch = bump(t, 1.55, 1.75, 1.75, 2.3, ease.outCubic) * 0.06;
+        return { color: HEX.lime, scale: wordIn(t, 0.3, w.i, 0.09, 0.6).scale + punch };
+      }
+      return {};
+    },
+  });
+  // Turn chips stamp in on the beat grid.
+  const n = 6, total = n * b.chipW + (n - 1) * b.chipGap, x0 = CX - total / 2;
+  for (let i = 0; i < n; i++) {
+    const ts = 0.75 + i * 0.4;
+    const p = phase(t, ts, ts + 0.5);
+    if (p <= 0) continue;
+    const sc = lerp(1.35, 1, spring(p, 6, 13));
+    const x = x0 + i * (b.chipW + b.chipGap), y = b.chipY;
+    ctx.save();
+    ctx.translate(x + b.chipW / 2, y + b.chipH / 2); ctx.scale(sc, sc); ctx.translate(-b.chipW / 2, -b.chipH / 2);
+    const a = clamp(p * 3);
+    pill(0, 0, b.chipW, b.chipH, 'rgba(91,97,107,0.45)', 'rgba(154,160,168,0.35)', a);
+    setFont(ctx, 400, b.chipFont, 0, MONO); ctx.fillStyle = HEX.snow; ctx.globalAlpha = a; ctx.textAlign = 'center';
+    ctx.fillText(`turn ${i + 1}`, b.chipW / 2, b.chipH / 2 + b.chipFont * 0.36);
+    ctx.restore();
+    // Ring pulse on impact.
+    const rp = phase(t, ts + 0.05, ts + 0.6);
+    if (rp > 0 && rp < 1) {
+      ctx.save(); ctx.globalAlpha = (1 - rp) * 0.5; ctx.strokeStyle = HEX.mist; ctx.lineWidth = 2;
+      roundRect(ctx, x - rp * 18, y - rp * 18, b.chipW + rp * 36, b.chipH + rp * 36, (b.chipH + rp * 36) / 2); ctx.stroke(); ctx.restore();
+    }
+  }
+  ctx.restore();
+}
+
+// ---------------------------------------------------------------- beat 2: the race on a turn axis
+function raceGeom() {
+  const r = LY.race, tw_ = r.x1 - r.x0, slot = tw_ / 6;
+  return { r, tw: tw_, slot, lanes: r.laneY.map((y) => ({ x: r.x0, y, w: tw_, h: r.trackH })) };
+}
+
+function beat2(t, oy, blur, morphP) {
+  if (t < T.whip[0] - 0.05 || t > T.morph[1] + 0.1) return;
+  const G = raceGeom(), r = G.r;
+  const fade = 1 - ease.inOutCubic(morphP);
+  ctx.save();
+  ctx.translate(0, oy);
+  if (blur > 0.3) ctx.filter = `blur(${blur.toFixed(1)}px)`;
+  ctx.globalAlpha = 1;
+
+  // Title
+  if (fade > 0.01) {
+    head(t, 'Same tasks. Count the turns.', { x: CX, y: r.titleY, size: r.titleSize, maxW: VW - 120, tIn: 3.6, stagger: 0.07, alpha: fade,
+      style: (w) => (w.text === 'turns.' ? { color: HEX.lime } : {}) });
+  }
+
+  const turnsDone = (lane) => {
+    // Fractional turn count on screen at time t: rival goes to 6, okyra to 3.3.
+    const target = lane === 0 ? 6 : 3.3;
+    let n = 0;
+    for (let i = 1; i <= Math.ceil(target); i++) {
+      const amt = Math.min(1, target - (i - 1));
+      n += amt * ease.outCubic(phase(t, turnAt(i), turnAt(i) + 0.35));
+    }
+    return n;
+  };
+
+  G.lanes.forEach((ln, li) => {
+    const appear = ease.outCubic(phase(t, 4.0 + li * 0.15, 4.6 + li * 0.15));
+    const a = appear * (li === 1 ? 1 : fade);
+    if (a <= 0.002) return;
+    const isOk = li === 1;
+    ctx.save();
+    ctx.globalAlpha = a;
+    // Labels above the track
+    const ly = ln.y - 24;
+    if (isOk) lockup(ln.x, ly - r.lockH + 6, r.lockH, HEX.lime, a * fade, clamp((t - 4.15) / 0.8));
+    else { setFont(ctx, 600, r.labelSize, -0.01); ctx.fillStyle = HEX.mist; ctx.textAlign = 'left'; ctx.globalAlpha = a; ctx.fillText('agent-browser CLI', ln.x, ly); }
+    // Counter, right aligned above the track
+    const n = turnsDone(li);
+    ctx.globalAlpha = a * fade;
+    setFont(ctx, 800, r.countSize, -0.03); ctx.textAlign = 'right';
+    ctx.fillStyle = isOk ? HEX.lime : HEX.snow;
+    const num = n.toFixed(1);
+    ctx.fillText(num, ln.x + ln.w - (P ? 150 : 170), ly + 8);
+    setFont(ctx, 500, r.labelSize * 0.72, 0); ctx.fillStyle = HEX.mist;
+    ctx.fillText('turns', ln.x + ln.w, ly + 8);
+    // Track
+    ctx.globalAlpha = a * (isOk ? 1 : 1);
+    if (!isOk || t < T.morph[0] + 0.3) {
+      roundRect(ctx, ln.x, ln.y, ln.w, ln.h, 22);
+      ctx.fillStyle = 'rgba(22,25,30,0.9)'; ctx.fill();
+      ctx.strokeStyle = 'rgba(242,242,238,0.08)'; ctx.lineWidth = 2; ctx.stroke();
+    }
+    // Chips
+    const total = isOk ? 3.3 : 6;
+    for (let i = 1; i <= Math.ceil(total); i++) {
+      const ts = turnAt(i), p = phase(t, ts - 0.05, ts + 0.45);
+      if (p <= 0) continue;
+      const frac = Math.min(1, total - (i - 1));
+      const inset = 10, cw = G.slot - inset * 2, chH = ln.h - inset * 2;
+      const x = ln.x + (i - 1) * G.slot + inset, y = ln.y + inset;
+      const drop = (1 - ease.outBack(p, 1.4)) * -60;
+      const ca = clamp(p * 2.5) * fade;
+      ctx.save();
+      ctx.globalAlpha = a * ca;
+      if (frac < 1) {
+        ctx.setLineDash([8, 8]);
+        roundRect(ctx, x, y + drop, cw, chH, 16); ctx.strokeStyle = 'rgba(197,241,53,0.35)'; ctx.lineWidth = 2; ctx.stroke();
+        ctx.setLineDash([]);
+        roundRect(ctx, x, y + drop, cw * frac * ease.outCubic(p), chH, 16); ctx.fillStyle = HEX.lime; ctx.fill();
+      } else {
+        roundRect(ctx, x, y + drop, cw, chH, 16);
+        ctx.fillStyle = isOk ? HEX.lime : 'rgba(91,97,107,0.55)'; ctx.fill();
+        setFont(ctx, isOk ? 700 : 400, r.chipFont, 0, MONO); ctx.textAlign = 'center';
+        ctx.fillStyle = isOk ? HEX.ink : HEX.snow;
+        ctx.fillText(`turn ${i}`, x + cw / 2, y + drop + chH / 2 + r.chipFont * 0.36);
+      }
+      ctx.restore();
+    }
+    // okyra finishes: check badge at the end of its fill
+    if (isOk) {
+      const fin = turnAt(4) + 0.4;
+      const pc = phase(t, fin, fin + 0.5);
+      if (pc > 0) {
+        const bx = ln.x + 4 * G.slot + 44, by = ln.y + ln.h / 2;
+        ctx.save(); ctx.globalAlpha = a * fade;
+        ctx.beginPath(); ctx.arc(bx, by, 30 * spring(pc, 6, 12), 0, M.TAU); ctx.fillStyle = 'rgba(197,241,53,0.16)'; ctx.fill();
+        check(bx, by, 34, phase(t, fin + 0.1, fin + 0.5), HEX.lime, 0.16, a * fade);
+        setFont(ctx, 600, r.chipFont, 0); ctx.fillStyle = HEX.lime; ctx.textAlign = 'left';
+        ctx.globalAlpha = a * fade * ease.outCubic(phase(t, fin + 0.2, fin + 0.6));
+        ctx.fillText('done', bx + 44, by + r.chipFont * 0.36);
+        ctx.restore();
+      }
+    }
+    // Cost per task under each lane, after the race
+    const cp = ease.outCubic(phase(t, 9.7 + li * 0.15, 10.2 + li * 0.15));
+    if (cp > 0) {
+      ctx.save(); ctx.globalAlpha = a * cp * fade;
+      setFont(ctx, 700, r.costSize, -0.02); ctx.textAlign = 'right'; ctx.fillStyle = isOk ? HEX.lime : HEX.snow;
+      const txt = isOk ? '$0.059' : '$0.114';
+      const yy = ln.y + ln.h + r.costSize + 18 + (1 - cp) * 20;
+      ctx.fillText(txt, ln.x + ln.w - (P ? 210 : 250), yy);
+      setFont(ctx, 500, r.costSize * 0.72, 0); ctx.fillStyle = HEX.mist;
+      ctx.fillText('model cost per task', ln.x + ln.w, yy);
+      ctx.restore();
+    }
+    ctx.restore();
+  });
+
+  // Turn marker: a scan line that steps from turn to turn.
+  const lane0 = G.lanes[0], lane1 = G.lanes[1];
+  let pos = 0;
+  for (let i = 1; i <= 6; i++) pos += ease.inOutCubic(phase(t, turnAt(i) - 0.3, turnAt(i) + 0.1));
+  const ma = ease.outCubic(phase(t, 4.6, 5.0)) * (1 - ease.inCubic(phase(t, 9.3, 9.8))) * fade;
+  if (ma > 0) {
+    const mx = r.x0 + pos * G.slot;
+    ctx.save(); ctx.globalAlpha = ma;
+    const g = ctx.createLinearGradient(mx - 40, 0, mx, 0); g.addColorStop(0, 'rgba(242,242,238,0)'); g.addColorStop(1, 'rgba(242,242,238,0.10)');
+    ctx.fillStyle = g; ctx.fillRect(mx - 40, lane0.y - 6, 40, lane1.y + lane1.h - lane0.y + 12);
+    ctx.fillStyle = 'rgba(242,242,238,0.7)'; ctx.fillRect(mx - 1, lane0.y - 6, 2, lane1.y + lane1.h - lane0.y + 12);
+    ctx.restore();
+  }
+
+  // Axis note under the lanes
+  line(t, 'Model turns per task, average of six tasks', CX, r.noteY, { tIn: 5.0, size: P ? 30 : 32, color: HEX.mist, weight: 500, alpha: fade });
+  ctx.restore();
+}
+
+// ---------------------------------------------------------------- beats 3 and 4: real okyra output
+function termRect(t, morphP) {
+  const G = raceGeom(), from = G.lanes[1];
+  const s = LY.snap.term, pl = LY.plan.term;
+  if (t < T.toPlan[0]) return lerpRect(from, s, ease.inOutExpo(morphP));
+  const p2 = ease.inOutExpo(phase(t, T.toPlan[0], T.toPlan[1]));
+  let r = lerpRect(s, pl, p2);
+  const pc = ease.inOutExpo(phase(t, T.collapse[0], T.collapse[1]));
+  if (pc > 0) r = lerpRect(r, okBarRect(), pc);
+  return r;
+}
+
+function okBarRect() {
+  const st = LY.stat;
+  return { x: st.barX0, y: st.barY[1], w: (st.barX1 - st.barX0) * 3.3 / 6, h: st.barH };
+}
+
+function beats34(t, morphP) {
+  if (t < T.morph[0] || t > T.collapse[1] + 0.05) return;
+  const r = termRect(t, morphP);
+  const pc = phase(t, T.collapse[0], T.collapse[1]);
+  let chrome = ease.outCubic(phase(t, T.morph[0], T.morph[0] + 0.3));
+  if (pc > 0) {
+    // Collapse: the terminal becomes okyra's lime bar for the result beat.
+    const e = ease.inOutExpo(pc);
+    ctx.save();
+    roundRect(ctx, r.x, r.y, r.w, r.h, lerp(20, 14, e));
+    ctx.fillStyle = `rgba(${lerp(22, 197, e)},${lerp(25, 241, e)},${lerp(30, 53, e)},1)`;
+    ctx.fill();
+    ctx.restore();
+    chrome *= 1 - clamp(pc / 0.3);
+    if (chrome <= 0) return;
+  }
+  const contentA = ease.outCubic(phase(t, T.morph[1] - 0.25, T.morph[1] + 0.2)) * (1 - clamp(pc * 4));
+  const title = t < T.toPlan[1] ? 'okyra  page p1  session open' : 'okyra  page p1  same session';
+  terminal(r, chrome, title, (b) => {
+    const sp = LY.snap, pp = LY.plan;
+    // Snapshot content, scrolled away on the switch to the plan.
+    const scroll = ease.inOutCubic(phase(t, T.toPlan[0], T.toPlan[1] - 0.1));
+    if (scroll < 1) {
+      const fs = sp.font, lh = sp.lh, x = b.x + 34;
+      let y = b.y + 30 + fs - scroll * 560;
+      const cmdN = Math.floor(clamp((t - (T.snapIn + 0.35)) / 0.45) * SNAP_CMD.length);
+      drawCode({ s: SNAP_CMD, c: classify(SNAP_CMD) }, x, y, fs, contentA, cmdN);
+      if (cmdN < SNAP_CMD.length && cmdN > 0) caret(x + cmdN * monoW(fs), y, fs, contentA);
+      SNAP.forEach((ln, i) => {
+        const ts = T.snapIn + 1.0 + i * 0.1;
+        const a = ease.outCubic(phase(t, ts, ts + 0.3));
+        if (a <= 0) return;
+        const yy = y + (i + 1) * lh + (1 - a) * 12;
+        // Refs light up one after another.
+        const m = /@e(\d)/.exec(ln);
+        if (m) {
+          const ti = T.snapIn + 2.6 + (+m[1] - 1) * 0.16;
+          const hp = bump(t, ti, ti + 0.15, ti + 0.4, ti + 0.9);
+          if (hp > 0) {
+            const cw = monoW(fs), col = ln.indexOf('@e');
+            ctx.save(); ctx.globalAlpha = contentA * hp * 0.9;
+            roundRect(ctx, x + col * cw - 6, yy - fs * 0.95, cw * 3 + 12, fs * 1.3, 8); ctx.fillStyle = 'rgba(197,241,53,0.22)'; ctx.fill();
+            ctx.restore();
+          }
+        }
+        drawCode({ s: ln, c: classify(ln) }, x, yy, fs, contentA * a);
+      });
+    }
+    // Plan content
+    if (t > T.toPlan[0] + 0.3) {
+      const fs = pp.font, lh = pp.lh, cw = monoW(fs), x = b.x + 34;
+      const enter = ease.outCubic(phase(t, T.toPlan[0] + 0.3, T.toPlan[1] + 0.2));
+      let y = b.y + 26 + fs + (1 - enter) * 60;
+      const a0 = contentA * enter;
+      const cmdStart = T.toPlan[1];
+      const cmdN = Math.floor(clamp((t - cmdStart) / 0.45) * RUN_CMD.length);
+      drawCode({ s: RUN_CMD, c: classify(RUN_CMD) }, x, y, fs, a0, cmdN);
+      if (cmdN < RUN_CMD.length) caret(x + cmdN * cw, y, fs, a0);
+      // One model turn badge
+      const bp = phase(t, 20.9, 21.4);
+      if (bp > 0) {
+        const bx = x + RUN_CMD.length * cw + 28, bw = P ? 210 : 240, bh = fs * 1.7;
+        ctx.save(); ctx.translate(bx, y - fs * 1.15); const s = lerp(0.6, 1, spring(bp, 6, 12)); ctx.translate(0, bh / 2); ctx.scale(s, s); ctx.translate(0, -bh / 2);
+        pill(0, 0, bw, bh, HEX.lime, null, a0 * clamp(bp * 3));
+        setFont(ctx, 700, fs * 0.95, 0); ctx.fillStyle = HEX.ink; ctx.textAlign = 'center'; ctx.globalAlpha = a0 * clamp(bp * 3);
+        ctx.fillText('1 model turn', bw / 2, bh / 2 + fs * 0.34);
+        ctx.restore();
+      }
+      // Plan file pane
+      y += lh * 1.5;
+      setFont(ctx, 400, fs * 0.85, 0, MONO); ctx.fillStyle = HEX.graphite; ctx.textAlign = 'left'; ctx.globalAlpha = a0;
+      ctx.fillText('plan.json', x, y);
+      ctx.globalAlpha = 1;
+      const planX = x + (P ? 0 : 0), planY = y + lh;
+      PLAN.forEach((ln, i) => {
+        const yy = planY + i * lh;
+        const step = i >= 1 && i <= 7 ? i : 0;
+        let hl = 0, done = 0;
+        if (step) {
+          const ts = 19.0 + (step - 1) * 0.2;
+          hl = bump(t, ts, ts + 0.08, ts + 0.2, ts + 0.45);
+          done = phase(t, ts + 0.05, ts + 0.3);
+        }
+        if (hl > 0) {
+          ctx.save(); ctx.globalAlpha = a0 * hl * 0.8;
+          roundRect(ctx, planX - 12, yy - fs * 0.95, ln.length * cw + 24, fs * 1.32, 6); ctx.fillStyle = 'rgba(197,241,53,0.14)'; ctx.fill();
+          ctx.restore();
+        }
+        drawCode({ s: ln, c: classify(ln) }, planX, yy, fs, a0 * (step && done <= 0 ? 0.75 : 1));
+        if (step) check(planX + 65.6 * cw, yy - fs * 0.32, fs * 0.9, done, HEX.lime, 0.16, a0);
+      });
+      // Result pane
+      const resX = pp.stacked ? x : x + 68 * cw + 50;
+      const resY = pp.stacked ? planY + PLAN.length * lh + lh * 0.9 : planY - lh;
+      const maxChars = Math.floor((b.x + b.w - 34 - resX) / cw);
+      const rp = phase(t, 20.5, 20.8);
+      if (rp > 0) {
+        setFont(ctx, 400, fs * 0.85, 0, MONO); ctx.fillStyle = HEX.graphite; ctx.textAlign = 'left'; ctx.globalAlpha = a0 * clamp(rp * 3);
+        ctx.fillText('result', resX, resY);
+        ctx.globalAlpha = 1;
+        let row = 0;
+        RESULT.forEach((ln, i) => {
+          wrapLine(ln, maxChars).forEach((part) => {
+            const ts = 20.6 + row * 0.05;
+            const a = ease.outCubic(phase(t, ts, ts + 0.3));
+            const yy = resY + lh + row * lh + (1 - a) * 10;
+            if (a > 0) {
+              if (/"ok"|"steps_run"/.test(part.s)) {
+                const g = bump(t, 21.2, 21.5, 22.4, 23.0);
+                if (g > 0) { ctx.save(); ctx.globalAlpha = a0 * g * 0.8; roundRect(ctx, resX - 10, yy - fs * 0.95, part.s.length * cw + 20, fs * 1.32, 6); ctx.fillStyle = 'rgba(197,241,53,0.16)'; ctx.fill(); ctx.restore(); }
+              }
+              drawCode(part, resX, yy, fs, a0 * a);
+            }
+            row++;
+          });
+        });
+      }
+    }
+  });
+}
+
+function caret(x, y, fs, a) {
+  ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = HEX.lime; ctx.fillRect(x + 2, y - fs * 0.85, fs * 0.55, fs * 1.05); ctx.restore();
+}
+
+function texts34(t) {
+  const sp = LY.snap, pp = LY.plan;
+  if (t > T.snapIn && t < T.toPlan[1] + 0.2) {
+    if (P) {
+      head(t, 'Small snapshots.', { x: CX, y: sp.textY, size: sp.size, maxW: 980, tIn: T.snapIn + 0.2, tOut: T.toPlan[0] });
+      head(t, 'Every element gets a ref.', { x: CX, y: sp.textY + sp.size * 0.95, size: sp.sub, maxW: 980, weight: 600, tIn: T.snapIn + 0.6, tOut: T.toPlan[0] + 0.05,
+        style: (w) => (w.text === 'ref.' ? { color: HEX.lime } : { color: HEX.mist }) });
+    } else {
+      head(t, 'Small\nsnapshots.', { x: sp.textX, y: sp.textY - 70, size: sp.size, maxW: 760, tIn: T.snapIn + 0.2, tOut: T.toPlan[0] });
+      head(t, 'Every element\ngets a ref.', { x: sp.textX, y: sp.textY + 150, size: sp.sub, maxW: 760, weight: 600, tIn: T.snapIn + 0.6, tOut: T.toPlan[0] + 0.05,
+        style: (w) => (w.text === 'ref.' ? { color: HEX.lime } : { color: HEX.mist }) });
+    }
+    line(t, 'Real okyra output on a local test page', P ? CX : sp.term.x + sp.term.w / 2, sp.capY, { tIn: T.snapIn + 1.2, tOut: T.toPlan[0], size: 26, color: HEX.mist });
+  }
+  if (t > T.toPlan[0] && t < T.collapse[1]) {
+    head(t, P ? 'Seven steps.\nOne call.' : 'Seven steps. One call.', { x: CX, y: pp.titleY, size: pp.size, maxW: VW - 120, tIn: T.toPlan[0] + 0.4, tOut: T.collapse[0] - 0.1, stagger: 0.09,
+      style: (w) => (w.text === 'call.' ? { color: HEX.lime } : {}) });
+    line(t, 'Real okyra output on a local test page', CX, pp.capY, { tIn: T.toPlan[1] + 0.6, tOut: T.collapse[0] - 0.1, size: 26, color: HEX.mist });
+  }
+}
+
+// ---------------------------------------------------------------- beat 5: the measured result
+function beat5(t) {
+  if (t < T.collapse[0] + 0.3 || t > T.wipe[1] + 0.05) return;
+  const st = LY.stat;
+  const isCost = t >= T.cost;
+  const swap = phase(t, T.cost - 0.3, T.cost + 0.3); // 0..1 across the switch
+  const outA = 1 - ease.inCubic(phase(t, T.cost - 0.3, T.cost));
+  const inA = ease.outCubic(phase(t, T.cost, T.cost + 0.4));
+
+  // Eyebrow
+  line(t, 'IN OUR BENCHMARK', P ? CX : st.numX, st.eyebrowY, { tIn: 23.9, size: P ? 26 : 28, weight: 600, color: HEX.lime, tracking: 0.14, fam: MONO });
+
+  // Big number with a roll from 44 to 48.
+  const tIn = 24.0;
+  const pin = phase(t, tIn, tIn + 0.8);
+  if (pin > 0) {
+    const val0 = Math.round(lerp(0, 44, ease.outExpo(pin)));
+    const punch = bump(t, T.cost + 0.1, T.cost + 0.25, T.cost + 0.25, T.cost + 0.7, ease.outCubic) * 0.05;
+    const s = lerp(0.8, 1, spring(pin, 6, 10)) + punch;
+    const big = (txt, a, dy, blur) => {
+      if (a <= 0.002) return;
+      ctx.save();
+      ctx.translate(P ? CX : st.numX, st.numY + dy);
+      ctx.scale(s, s);
+      setFont(ctx, 800, st.numSize, -0.05);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = HEX.lime;
+      ctx.globalAlpha = a;
+      if (blur > 0.3) ctx.filter = `blur(${blur.toFixed(1)}px)`;
+      ctx.fillText(txt, 0, 0);
+      ctx.restore();
+    };
+    // 44% counts up, then lifts away while 48% rises in.
+    big(`${val0}%`, clamp(pin * 2) * outA, -(1 - outA) * 60, (1 - ease.outCubic(pin)) * 16 + (1 - outA) * 14);
+    if (t >= T.cost) big('48%', inA, (1 - inA) * 60, (1 - inA) * 14);
+  }
+  const lx = P ? CX : st.numX;
+  if (!isCost || swap < 0.5) {
+    line(t, 'fewer model turns', lx, st.labelY, { tIn: 24.3, size: st.labelSize, weight: 700, color: HEX.snow, tracking: -0.03, alpha: outA });
+    line(t, '3.3 vs 6.0 turns per task on average', lx, st.subY, { tIn: 24.6, size: st.subSize, weight: 500, color: HEX.mist, alpha: outA });
+  }
+  if (t >= T.cost) {
+    line(t, 'lower model cost per task', lx, st.labelY, { tIn: T.cost, size: st.labelSize, weight: 700, color: HEX.snow, tracking: -0.03 });
+    line(t, '$0.059 vs $0.114 per task, average of six task medians', lx, st.subY, { tIn: T.cost + 0.15, size: st.subSize * (P ? 0.82 : 0.8), weight: 500, color: HEX.mist });
+    line(t, '31% across all 30 runs, cold cache included', lx, st.allY, { tIn: T.cost + 0.3, size: st.subSize * (P ? 0.92 : 0.9), weight: 600, color: HEX.snow });
+  }
+
+  // Bars: agent-browser in graphite, okyra in lime.
+  const full = st.barX1 - st.barX0;
+  const ratio = lerp(3.3 / 6, 0.059 / 0.114, ease.inOutCubic(phase(t, T.cost, T.cost + 0.6)));
+  const labels = isCost ? ['$0.114', '$0.059'] : ['6.0 turns', '3.3 turns'];
+  [0, 1].forEach((i) => {
+    const y = st.barY[i];
+    const ap = phase(t, 24.0 + i * 0.12, 24.6 + i * 0.12);
+    if (ap <= 0 && i === 0) return;
+    ctx.save();
+    // Label above the bar
+    if (i === 0) { setFont(ctx, 600, P ? 32 : 36, -0.01); ctx.fillStyle = HEX.mist; ctx.textAlign = 'left'; ctx.globalAlpha = ease.outCubic(ap); ctx.fillText('agent-browser CLI', st.barX0, y - 22); }
+    else lockup(st.barX0, y - 22 - (P ? 36 : 40), P ? 40 : 44, HEX.lime, ease.outCubic(phase(t, 24.0, 24.5)), clamp((t - 24.0) / 0.7));
+    ctx.globalAlpha = 1;
+    // Track and bar
+    if (i === 1 && t < T.collapse[1]) { ctx.restore(); return; } // still the morphing terminal
+    roundRect(ctx, st.barX0, y, full, st.barH, 14); ctx.fillStyle = 'rgba(31,35,41,0.8)'; ctx.fill();
+    const w = i === 0 ? full * ease.outExpo(ap) : full * ratio;
+    roundRect(ctx, st.barX0, y, Math.max(st.barH * 0.5, w), st.barH, 14);
+    ctx.fillStyle = i === 0 ? HEX.graphite : HEX.lime; ctx.fill();
+    // Sheen on okyra's bar
+    if (i === 1) {
+      const sx = st.barX0 + ((t * 0.5) % 1.6 - 0.3) * w;
+      const g = ctx.createLinearGradient(sx - 80, 0, sx + 80, 0);
+      g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'rgba(255,255,255,0.28)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.save(); roundRect(ctx, st.barX0, y, w, st.barH, 14); ctx.clip(); ctx.fillStyle = g; ctx.fillRect(st.barX0, y, w, st.barH); ctx.restore();
+    }
+    // Value inside the bar end
+    setFont(ctx, 800, st.barH * 0.46, -0.02); ctx.textAlign = 'right';
+    ctx.fillStyle = HEX.ink;
+    const la = i === 0 ? clamp((ap - 0.6) * 3) : clamp((t - T.collapse[1]) * 3);
+    const sw = clamp(1 - Math.abs(swap - 0.5) * 2);
+    ctx.globalAlpha = la * (1 - sw);
+    ctx.fillText(labels[i], st.barX0 + Math.max(st.barH * 0.5, w) - 22, y + st.barH / 2 + st.barH * 0.17);
+    ctx.restore();
+  });
+}
+
+// ---------------------------------------------------------------- beat 6: trust and call to action
+function beat6(t) {
+  if (t < T.wipe[0] + 0.3) return;
+  const e = LY.end;
+  const p = phase(t, T.cta - 0.4, T.cta);
+  if (t < T.cta + 0.1) {
+    head(t, 'Our benchmark scripts and every raw result are public.', { x: CX, y: e.y, size: e.size, maxW: e.maxW, tIn: T.wipe[0] + 0.45, tOut: T.cta - 0.45, stagger: 0.06,
+      style: (w) => (w.text === 'public.' ? { color: HEX.lime } : {}) });
+  }
+  // Repository line: big under the headline, then it settles small at the bottom.
+  const settle = ease.inOutCubic(p);
+  const ry = lerp(e.y + e.size * 2.05, VH - (P ? 250 : 165), settle);
+  const rs = lerp(e.urlSize, P ? 28 : 30, settle);
+  const ra = ease.outCubic(phase(t, T.wipe[0] + 1.0, T.wipe[0] + 1.5));
+  if (ra > 0) {
+    ctx.save();
+    setFont(ctx, 400, rs, 0, MONO); ctx.textAlign = 'center'; ctx.globalAlpha = ra;
+    ctx.fillStyle = settle > 0.5 ? HEX.mist : HEX.lime;
+    const txt = 'github.com/stavthal/okyra-benchmarks';
+    ctx.fillText(txt, CX, ry);
+    const w = ctx.measureText(txt).width;
+    const up = ease.outCubic(phase(t, T.wipe[0] + 1.3, T.wipe[0] + 2.0)) * (1 - settle);
+    ctx.fillStyle = HEX.lime; ctx.fillRect(CX - w / 2, ry + rs * 0.3, w * up, 3);
+    ctx.restore();
+  }
+  // Lockup and URL
+  const lp = phase(t, T.cta, T.cta + 1.0);
+  if (lp > 0) {
+    const h = e.lockH, w = h * LOCKUP_W;
+    const ly = (P ? VH * 0.36 : VH * 0.33) + (1 - ease.outCubic(lp)) * 30;
+    lockup(CX - w / 2, ly, h, HEX.lime, clamp(lp * 3), ease.outCubic(lp));
+    line(t, 'okyra.sthlabs.net', CX, ly + h + (P ? 110 : 120), { tIn: T.cta + 0.5, size: P ? 60 : 68, weight: 700, color: HEX.snow, tracking: -0.02 });
+    line(t, 'Fewer model turns for your browser agents', CX, ly + h + (P ? 180 : 195), { tIn: T.cta + 0.75, size: P ? 34 : 38, weight: 500, color: HEX.mist });
+    line(t, 'agent-browser is a product of Vercel Inc. okyra and STH Labs are not affiliated with or endorsed by Vercel.', CX, VH - (P ? 200 : 110), { tIn: T.cta + 0.3, size: P ? 19 : 22, weight: 500, color: HEX.graphite, tracking: 0 });
+  }
+}
+
+// Lime wipe from the result into the end card.
+function wipe(t) {
+  const p = phase(t, T.wipe[0], T.wipe[1]);
+  if (p <= 0 || p >= 1) return;
+  ctx.setTransform(k, 0, 0, k, 0, 0);
+  const lead = ease.inOutCubic(p) * (VW + 600) - 300;
+  const tail = ease.inOutCubic(clamp((p - 0.06) / 0.94)) * (VW + 600) - 300;
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(tail - 200, 0); ctx.lineTo(lead, 0); ctx.lineTo(lead - 200, VH); ctx.lineTo(tail - 400, VH); ctx.closePath();
+  ctx.fillStyle = HEX.lime; ctx.fill();
+  ctx.restore();
+}
+
+// Content swap under the wipe: before the band passes a point, show beat 5; after, beat 6.
+function wipeClip(t, side) {
+  const p = phase(t, T.wipe[0], T.wipe[1]);
+  if (p <= 0) return side === 'before';
+  if (p >= 1) return side === 'after';
+  const lead = ease.inOutCubic(p) * (VW + 600) - 300 - 100;
+  ctx.beginPath();
+  if (side === 'before') { ctx.moveTo(lead, -200); ctx.lineTo(VW + 400, -200); ctx.lineTo(VW + 400, VH + 200); ctx.lineTo(lead - 200, VH + 200); }
+  else { ctx.moveTo(-400, -200); ctx.lineTo(lead, -200); ctx.lineTo(lead - 200, VH + 200); ctx.lineTo(-400, VH + 200); }
+  ctx.closePath();
+  ctx.clip();
+  return true;
+}
+
+// ---------------------------------------------------------------- footnote strip (screen space)
+const STRIP = 'Our benchmark, 13 October 2026: Claude Opus 5.5 in Claude Code vs agent-browser 0.39.0 CLI with its core skill. Six tasks, 5 runs each, medians averaged. okyra was tuned after seeing two of the six tasks.';
+function strip(t) {
+  const a = Math.max(bump(t, 4.3, 4.9, 12.0, 12.4), bump(t, 24.0, 24.5, 29.8, 30.2));
+  if (a <= 0.002) return;
+  const s = LY.strip;
+  ctx.setTransform(k, 0, 0, k, 0, 0);
+  ctx.save();
+  setFont(ctx, 500, s.size, 0);
+  ctx.textAlign = 'center'; ctx.fillStyle = HEX.mist; ctx.globalAlpha = a * 0.95;
+  // Greedy wrap
+  const words = STRIP.split(' '), lines = [];
+  let cur = '';
+  for (const w of words) { const n = cur ? cur + ' ' + w : w; if (ctx.measureText(n).width > s.maxW && cur) { lines.push(cur); cur = w; } else cur = n; }
+  if (cur) lines.push(cur);
+  const y0 = VH - s.bottom - (lines.length - 1) * s.lh;
+  ctx.fillStyle = 'rgba(31,35,41,0.0)';
+  lines.forEach((l, i) => { ctx.fillStyle = HEX.mist; ctx.fillText(l, CX, y0 + i * s.lh); });
+  ctx.restore();
+}
+
+// ---------------------------------------------------------------- frame
+window.seek = function (t) {
+  t = clamp(t, 0, window.DURATION - 1e-6);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.filter = 'none';
+  ctx.globalAlpha = 1;
+  background(t);
+
+  // Whip from beat 1 up into beat 2.
+  const wp = ease.inOutExpo(phase(t, T.whip[0], T.whip[1]));
+  const wv = Math.sin(Math.PI * phase(t, T.whip[0], T.whip[1]));
+  const morphP = phase(t, T.morph[0], T.morph[1]);
+
+  camera(t);
+  beat1(t, -wp * VH * 0.9, wv * 14);
+  beat2(t, (1 - wp) * VH * 0.9, wv * 14, morphP);
+  texts34(t);
+  beats34(t, morphP);
+  ctx.save(); if (wipeClip(t, 'before')) beat5(t); ctx.restore();
+  ctx.save(); if (wipeClip(t, 'after')) beat6(t); ctx.restore();
+  wipe(t);
+  strip(t);
+  finish(t);
+};
+
+window.seek(0);
+</script>
+</body>
+</html>

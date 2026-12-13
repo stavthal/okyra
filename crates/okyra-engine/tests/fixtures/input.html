@@ -1,0 +1,65 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Input</title>
+  <style>
+    body { font: 14px sans-serif; margin: 20px; }
+    .col { display: inline-block; vertical-align: top; width: 160px; min-height: 120px; border: 1px solid #999; margin-right: 10px; padding: 4px; }
+    .card { border: 1px solid #333; padding: 6px; margin: 4px 0; background: #fff; }
+    #sortable li { list-style: none; border: 1px solid #333; padding: 6px; margin: 2px 0; width: 160px; user-select: none; }
+    #editor, #plain-editor { border: 1px solid #333; min-height: 40px; width: 400px; margin: 6px 0; }
+  </style>
+</head>
+<body>
+  <!-- HTML5 drag and drop: the card id travels in the DataTransfer. -->
+  <div class="col" id="todo"><b>To do</b><div class="card" id="c1" draggable="true">Write tests</div></div>
+  <div class="col" id="done"><h3>Done</h3></div>
+
+  <!-- A sortable list driven by pointer events, with a 5 px start threshold. -->
+  <ul id="sortable"><li>One</li><li>Two</li><li>Three</li></ul>
+
+  <button id="target" ondblclick="this.dataset.got = 'dblclick'" oncontextmenu="event.preventDefault(); this.dataset.got = 'contextmenu'">Target</button>
+
+  <!-- A rich editor that builds its content from pasted html, and one with no paste handler. -->
+  <div id="editor" contenteditable="true"></div>
+  <div id="plain-editor" contenteditable="true"></div>
+  <input id="field">
+
+  <script>
+    for (const card of document.querySelectorAll(".card")) {
+      card.addEventListener("dragstart", (e) => e.dataTransfer.setData("text/plain", card.id));
+    }
+    for (const col of document.querySelectorAll(".col")) {
+      col.addEventListener("dragover", (e) => e.preventDefault());
+      col.addEventListener("drop", (e) => {
+        e.preventDefault();
+        col.append(document.getElementById(e.dataTransfer.getData("text/plain")));
+      });
+    }
+
+    const list = document.getElementById("sortable");
+    let held = null, startY = 0, moving = false;
+    list.addEventListener("pointerdown", (e) => { held = e.target.closest("li"); startY = e.clientY; moving = false; });
+    document.addEventListener("pointermove", (e) => {
+      if (held && (e.buttons & 1) && Math.abs(e.clientY - startY) > 5) moving = true;
+    });
+    document.addEventListener("pointerup", (e) => {
+      if (held && moving) {
+        const over = [...list.children].find((li) => li !== held && e.clientY < li.getBoundingClientRect().bottom);
+        list.insertBefore(held, over || null);
+      }
+      held = null;
+    });
+
+    document.getElementById("editor").addEventListener("paste", (e) => {
+      e.preventDefault();
+      const html = e.clipboardData.getData("text/html");
+      const doc = new DOMParser().parseFromString(html, "text/html");
+      const table = doc.querySelector("table");
+      e.currentTarget.dataset.plain = e.clipboardData.getData("text/plain");
+      if (table) e.currentTarget.append(document.importNode(table, true));
+    });
+  </script>
+</body>
+</html>

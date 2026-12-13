@@ -1,0 +1,34 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>okyra table</title></head>
+<body>
+  <table>
+    <thead><tr><th>Item</th><th>Price</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <p><button id="prev">Previous</button> <span id="page"></span> <button id="next">Next</button></p>
+  <ul id="more"></ul>
+  <button id="load">Load more</button>
+  <script>
+    // 23 rows, 10 a page. Paging renders after a short delay, as many apps do.
+    const ROWS = Array.from({ length: 23 }, (_, i) => ["item " + (i + 1), String(10 + i)]);
+    let page = 0;
+    function render() {
+      rows.innerHTML = ROWS.slice(page * 10, page * 10 + 10)
+        .map(([item, price]) => `<tr><td>${item}</td><td>${price}</td></tr>`).join("");
+      document.getElementById("page").textContent = "Page " + (page + 1) + " of 3";
+      prev.disabled = page === 0;
+      next.disabled = page === 2;
+    }
+    next.onclick = () => setTimeout(() => { page++; render(); }, 250);
+    prev.onclick = () => setTimeout(() => { page--; render(); }, 250);
+    render();
+    // A list that grows by 4 on each "Load more" until 12, then the button goes.
+    let shown = 0;
+    load.onclick = () => setTimeout(() => {
+      for (let i = 0; i < 4; i++) more.insertAdjacentHTML("beforeend", `<li>entry ${++shown}</li>`);
+      if (shown >= 12) load.remove();
+    }, 250);
+  </script>
+</body>
+</html>

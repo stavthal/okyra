@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Laptop</title>
+<style>body{font-family:sans-serif;margin:30px;max-width:720px}[role=tablist] button{margin-right:6px}[aria-selected=true]{font-weight:bold}dt{font-weight:bold}</style></head>
+<body><main id="page">Loading...</main>
+<script>
+(()=>{ const DATA={"11": {"id": 11, "name": "Aster 14", "price": "\u20ac1,499", "weight": 1.42, "battery": 17.5, "cpu": "12 core", "ram": 8, "screen": "16 inch"}, "14": {"id": 14, "name": "Brio Air 13", "price": "\u20ac2,099", "weight": 1.18, "battery": 13.0, "cpu": "10 core", "ram": 8, "screen": "14 inch"}, "17": {"id": 17, "name": "Corvo Pro 16", "price": "\u20ac2,099", "weight": 1.95, "battery": 21.0, "cpu": "12 core", "ram": 8, "screen": "13.3 inch"}, "20": {"id": 20, "name": "Delta Slim 13", "price": "\u20ac2,399", "weight": 1.24, "battery": 15.5, "cpu": "12 core", "ram": 32, "screen": "15.6 inch"}, "23": {"id": 23, "name": "Ember X14", "price": "\u20ac1,599", "weight": 1.29, "battery": 14.0, "cpu": "12 core", "ram": 32, "screen": "14 inch"}, "26": {"id": 26, "name": "Fjord 15 Lite", "price": "\u20ac1,999", "weight": 1.61, "battery": 18.0, "cpu": "10 core", "ram": 32, "screen": "15.6 inch"}, "29": {"id": 29, "name": "Gale Book 13", "price": "\u20ac2,399", "weight": 1.12, "battery": 12.5, "cpu": "8 core", "ram": 8, "screen": "15.6 inch"}};
+const p=DATA[new URLSearchParams(location.search).get('id')];
+const panels={
+ Overview:p=>`<p>The ${p.name} is built for people who work anywhere. Bright screen, quiet fans and a keyboard you will like.</p>`,
+ Specifications:p=>`<dl><dt>Processor</dt><dd>${p.cpu}</dd><dt>Memory</dt><dd>${p.ram} GB</dd><dt>Screen</dt><dd>${p.screen}</dd><dt>Weight</dt><dd>${p.weight.toFixed(2)} kg</dd><dt>Battery life</dt><dd>up to ${p.battery} hours</dd></dl>`,
+ Reviews:p=>`<p>No reviews yet.</p>`};
+function show(name){ document.querySelectorAll('[role=tab]').forEach(b=>b.setAttribute('aria-selected',b.textContent===name));
+ const el=document.getElementById('panel'); el.textContent='Loading...'; setTimeout(()=>{ el.innerHTML=panels[name](p); },350); }
+setTimeout(()=>{ if(!p){ document.getElementById('page').innerHTML='<h1>Not found</h1>'; return; }
+ document.title=p.name;
+ document.getElementById('page').innerHTML=`<h1>${p.name}</h1><p class="price">${p.price}</p><div role="tablist">${Object.keys(panels).map(n=>`<button role="tab" aria-selected="false">${n}</button>`).join('')}</div><section id="panel" role="tabpanel"></section>`;
+ document.querySelectorAll('[role=tab]').forEach(b=>b.onclick=()=>show(b.textContent)); show('Overview'); },250);
+})();
+</script></body></html>

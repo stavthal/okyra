@@ -1,0 +1,35 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Billing</title>
+<style>body { font: 15px system-ui, sans-serif; max-width: 640px; margin: 40px auto; } td, th { padding: 6px 12px; text-align: left; }</style>
+</head>
+<body>
+  <h1>Billing history</h1>
+  <table>
+    <thead><tr><th>Period</th><th>Amount</th><th></th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <script>
+    // Like a SaaS billing page: the file is made on click, and its name is
+    // known only once the download starts.
+    const periods = [["August 2026", "49.00", 8], ["September 2026", "49.00", 9], ["October 2026", "58.80", 10]];
+    for (const [period, amount, month] of periods) {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `<td>${period}</td><td>€${amount}</td><td><button>Download PDF</button></td>`;
+      tr.querySelector("button").addEventListener("click", () => {
+        setTimeout(() => {
+          const code = (month * 7919 + 4099).toString(36).toUpperCase();
+          const blob = new Blob([`%PDF-1.4 invoice ${period} ${amount}\n`], { type: "application/pdf" });
+          const a = document.createElement("a");
+          a.href = URL.createObjectURL(blob);
+          a.download = `INV-2026-${String(month).padStart(2, "0")}-${code}.pdf`;
+          document.body.append(a);
+          a.click();
+          a.remove();
+        }, 400);
+      });
+      rows.append(tr);
+    }
+  </script>
+</body>
+</html>

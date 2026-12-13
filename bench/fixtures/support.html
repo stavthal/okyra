@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Contact support</title>
+<style>body{font-family:sans-serif;margin:30px;max-width:640px}label{display:block;margin:10px 0}.err{color:#b00020;display:block;font-size:14px}#summary{border:2px solid #b00020;padding:8px}#done{background:#e6f4ea;padding:8px}</style></head>
+<body><h1>Contact support</h1>
+<div id="summary" role="alert" hidden></div>
+<p id="done" role="status" hidden></p>
+<form id="f" novalidate>
+<label>Full name <input name="name"></label>
+<label>Email <input name="email" type="email"></label>
+<label>Order number <input name="order"></label><span class="err" id="e-order"></span>
+<label>Purchase date <input name="date"></label><span class="err" id="e-date"></span>
+<label>Phone <input name="phone" type="tel"></label><span class="err" id="e-phone"></span>
+<label>Topic <select name="topic"><option value="">Choose a topic</option><option>Billing</option><option>Delivery</option><option>Returns</option><option>Technical</option></select></label><span class="err" id="e-topic"></span>
+<fieldset><legend>Preferred contact</legend><label><input type="radio" name="contact" value="Email" checked> Email</label><label><input type="radio" name="contact" value="Phone"> Phone</label></fieldset>
+<label>Message <textarea name="message" rows="4"></textarea></label><span class="err" id="e-message"></span>
+<button>Submit ticket</button>
+</form>
+<script>
+function code(s){ let h=2166136261; for (const c of s){ h^=c.charCodeAt(0); h=Math.imul(h,16777619)>>>0; } return 'SR-'+h.toString(36).toUpperCase().padStart(7,'0').slice(-7); }
+const rules={
+ order:[/^ORD-\d{5}$/,'Order number must look like ORD-12345.'],
+ date:[/^\d{2}\/\d{2}\/\d{4}$/,'Use the format DD/MM/YYYY, for example 07/01/2026.'],
+ phone:[/^\+\d{8,15}$/,'Enter the phone number in international format with no spaces, for example +441632960000.'],
+ topic:[/.+/,'Choose a topic.'],
+ message:[/\S/,'Write a message.']};
+const f=document.getElementById('f');
+f.onsubmit=e=>{ e.preventDefault(); const v=Object.fromEntries(new FormData(f)); for(const k in v) v[k]=v[k].trim();
+ const btn=f.querySelector('button'); btn.disabled=true; btn.textContent='Checking...';
+ document.getElementById('summary').hidden=true; document.querySelectorAll('.err').forEach(x=>x.textContent='');
+ setTimeout(()=>{ btn.disabled=false; btn.textContent='Submit ticket';
+  const bad=Object.keys(rules).filter(k=>!rules[k][0].test(v[k]||''));
+  if(bad.length){ bad.forEach(k=>document.getElementById('e-'+k).textContent=rules[k][1]);
+   const s=document.getElementById('summary'); s.textContent='There '+(bad.length>1?'are '+bad.length+' problems':'is 1 problem')+' with your ticket. Fix the fields marked below and submit again.'; s.hidden=false; return; }
+  f.hidden=true; const d=document.getElementById('done');
+  d.textContent='Thanks '+v.name+'. Ticket created, reference '+code([v.name,v.email.toLowerCase(),v.order,v.date,v.phone,v.topic,v.contact,v.message].join('|'))+'.'; d.hidden=false; },600); };
+</script></body></html>

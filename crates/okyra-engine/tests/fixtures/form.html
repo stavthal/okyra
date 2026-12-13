@@ -1,0 +1,20 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>okyra fixture</title></head>
+<body style="margin:0">
+  <form id="form" onsubmit="event.preventDefault(); out.textContent = 'Hello ' + name.value">
+    <label for="name">Name</label>
+    <input id="name" name="name">
+    <button id="greet" type="submit">Greet</button>
+  </form>
+  <p id="out"></p>
+  <p id="pressed"></p>
+  <button id="late" style="display:none" onclick="out.textContent = 'late clicked'">Late</button>
+  <div style="height:3000px"></div>
+  <p id="bottom">bottom</p>
+  <script>
+    document.addEventListener("keydown", (e) => { pressed.textContent += e.key + " "; });
+    setTimeout(() => { late.style.display = "inline"; }, 300);
+  </script>
+</body>
+</html>

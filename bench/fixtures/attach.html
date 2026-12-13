@@ -1,0 +1,52 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Expense claim</title>
+<style>
+  body { font: 15px system-ui, sans-serif; max-width: 520px; margin: 40px auto; }
+  label { display: block; margin: 14px 0 4px; }
+  #zone { margin-top: 14px; padding: 28px; border: 2px dashed #999; border-radius: 8px; text-align: center; color: #555; }
+  #zone.over { border-color: #2a6; background: #efe; }
+  #error { color: #b00; }
+</style>
+</head>
+<body>
+  <h1>New expense claim</h1>
+  <form id="claim">
+    <label for="amount">Amount (EUR)</label>
+    <input id="amount" inputmode="decimal">
+    <label for="category">Category</label>
+    <select id="category"><option value="">Choose…</option><option>Meals</option><option>Travel</option><option>Office</option></select>
+    <!-- Like many web apps: a drop zone with no file input behind it. -->
+    <div id="zone" role="region" aria-label="Receipt">Drag your receipt here</div>
+    <p id="attached"></p>
+    <p id="error"></p>
+    <button type="submit">Submit claim</button>
+  </form>
+  <div id="done" hidden><h2>Claim sent</h2><p>Your claim reference is <strong id="ref"></strong>.</p></div>
+  <script>
+    let receipt = null;
+    zone.addEventListener("dragover", (e) => { e.preventDefault(); zone.classList.add("over"); });
+    zone.addEventListener("dragleave", () => zone.classList.remove("over"));
+    zone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      zone.classList.remove("over");
+      receipt = e.dataTransfer.files[0] || null;
+      attached.textContent = receipt ? "Attached: " + receipt.name : "";
+    });
+    claim.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const amount = amount_value();
+      if (amount !== 42.5 || category.value !== "Travel" || !receipt) {
+        error.textContent = "Fill in the amount, the category and attach a receipt.";
+        return;
+      }
+      // The reference depends on the file that really arrived.
+      const ref = "EX-" + (receipt.size * 7919 + receipt.name.length * 104729).toString(36).toUpperCase();
+      claim.hidden = true;
+      document.getElementById("ref").textContent = ref;
+      done.hidden = false;
+    });
+    function amount_value() { return parseFloat(document.getElementById("amount").value.replace(",", ".")); }
+  </script>
+</body>
+</html>

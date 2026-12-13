@@ -1,0 +1,54 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>okyra upload fixture</title></head>
+<body>
+  <label for="cv" id="cv-button">Attach CV</label>
+  <input type="file" id="cv" style="display:none">
+  <div id="cover-box"><span>Cover letter</span><input type="file" id="cover" multiple></div>
+  <button id="detached">Attach file</button>
+  <div id="outlet"></div>
+  <div id="drop-zone" style="width:240px;height:80px;border:1px dashed">Drop files here</div>
+  <div id="paste-box" contenteditable="true" aria-label="Message" style="width:240px;height:40px;border:1px solid"></div>
+  <div id="dead-zone" style="width:240px;height:40px">Nothing takes files here</div>
+  <p id="out"></p>
+  <script>
+    // Like LinkedIn's Easy Apply: the form lives in an open shadow root.
+    outlet.attachShadow({ mode: "open" }).innerHTML = `
+      <div role="dialog" aria-label="Apply">
+        <label for="resume">Upload resume</label>
+        <input type="file" id="resume" style="display:none">
+        <input id="phone" aria-label="Phone">
+        <button id="next">Next</button>
+      </div>`;
+    // Like LinkedIn's upload button: the input never joins the page.
+    detached.addEventListener("click", () => {
+      const input = document.createElement("input");
+      input.type = "file";
+      input.addEventListener("change", () => (out.textContent += "detached:" + input.files[0].name + ";"));
+      input.click();
+    });
+    const shadow = outlet.shadowRoot;
+    shadow.getElementById("next").addEventListener("click", () => (out.textContent += "next;"));
+    shadow.getElementById("resume").addEventListener("change", (e) => {
+      out.textContent += "resume:" + [...e.target.files].map((f) => f.name).join(",") + ";";
+    });
+    // Like react-dropzone without its input, or a chat window: drop only.
+    const zone = document.getElementById("drop-zone");
+    zone.addEventListener("dragover", (e) => e.preventDefault());
+    zone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      out.textContent += "drop:" + [...e.dataTransfer.files].map((f) => f.name + "/" + f.type + "/" + f.size).join(",") + ";";
+    });
+    // Like a chat box that takes pasted screenshots.
+    document.getElementById("paste-box").addEventListener("paste", (e) => {
+      e.preventDefault();
+      out.textContent += "paste:" + [...e.clipboardData.files].map((f) => f.name).join(",") + ";";
+    });
+    for (const input of document.querySelectorAll("input[type=file]")) {
+      input.addEventListener("change", () => {
+        out.textContent += input.id + ":" + [...input.files].map((f) => f.name).join(",") + ";";
+      });
+    }
+  </script>
+</body>
+</html>

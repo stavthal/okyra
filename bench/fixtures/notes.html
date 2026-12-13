@@ -1,0 +1,54 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Notes</title>
+<style>
+  body { font: 15px system-ui, sans-serif; max-width: 560px; margin: 40px auto; }
+  textarea { width: 100%; height: 120px; }
+  #toast { margin-top: 12px; color: #b00; }
+</style>
+</head>
+<body>
+  <h1>Edit note</h1>
+  <p id="loading">Loading…</p>
+  <form id="editor" hidden>
+    <label for="title">Title</label><br><input id="title" size="40"><br><br>
+    <label for="text">Text</label><br><textarea id="text"></textarea><br>
+    <button type="submit">Save</button>
+  </form>
+  <p id="toast"></p>
+  <script>
+    // Like many apps: the screen says only "something went wrong"; the
+    // reason is in the failed request and the console.
+    async function start() {
+      await navigator.serviceWorker.register("notes-sw.js");
+      await navigator.serviceWorker.ready;
+      if (!navigator.serviceWorker.controller) {
+        await new Promise((ok) => navigator.serviceWorker.addEventListener("controllerchange", ok, { once: true }));
+      }
+      const note = await (await fetch("api/notes/4471")).json();
+      document.getElementById("title").value = note.title;
+      document.getElementById("text").value = note.text;
+      document.getElementById("loading").hidden = true;
+      document.getElementById("editor").hidden = false;
+    }
+    document.getElementById("editor").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const toast = document.getElementById("toast");
+      toast.textContent = "";
+      const response = await fetch("api/notes/4471", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title: document.getElementById("title").value, text: document.getElementById("text").value }),
+      });
+      if (!response.ok) {
+        const revision = [114, 101, 118, 32, 56, 56, 49].map((c) => String.fromCharCode(c)).join("");
+        console.error("NoteSyncError: autosave conflict on " + revision + ", local copy kept");
+        toast.textContent = "Something went wrong. Please try again later.";
+        return;
+      }
+      toast.textContent = "Saved.";
+    });
+    start();
+  </script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>okyra people</title></head>
+<body>
+  <!-- Results render by script after a delay, so going back loses them. -->
+  <button id="search">Search</button>
+  <ul id="results"></ul>
+  <!-- Plain links, the same on every load. -->
+  <nav id="static"><a href="person.html?id=3">Chen Wu</a> <a href="person.html?id=4">Dara Lee</a></nav>
+  <!-- Rows that open a panel in place, no links. -->
+  <table id="grid">
+    <tr><th>Name</th><th></th></tr>
+    <tr><td>Ana Silva</td><td><button>Open</button></td></tr>
+    <tr><td>Bo Berg</td><td><button>Open</button></td></tr>
+    <tr><td>Chen Wu</td><td><button>Open</button></td></tr>
+  </table>
+  <section id="panel" hidden><p class="office"></p><button id="close">Close</button></section>
+  <script>
+    const PEOPLE = ["Ana Silva", "Bo Berg", "Chen Wu", "Dara Lee", "Eli Moss"];
+    const OFFICES = ["Athens", "Berlin", "Lisbon", "Dublin", "Madrid"];
+    search.onclick = () => setTimeout(() => {
+      results.innerHTML = PEOPLE.map((p, i) => `<li><a href="person.html?id=${i}">${p}</a> staff</li>`).join("");
+    }, 200);
+    document.querySelectorAll("#grid button").forEach((b, i) => b.onclick = () => setTimeout(() => {
+      panel.querySelector(".office").textContent = OFFICES[i];
+      panel.hidden = false;
+    }, 150));
+    close.onclick = () => { panel.hidden = true; };
+  </script>
+</body>
+</html>

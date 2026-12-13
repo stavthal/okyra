@@ -1,0 +1,21 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Viewport</title>
+<style>
+  body { margin: 0; font: 16px sans-serif; background: #fff; }
+  #wide { display: block; }
+  #narrow { display: none; }
+  @media (max-width: 480px) { #wide { display: none; } #narrow { display: block; } }
+  @media (prefers-color-scheme: dark) { body { background: #000; color: #fff; } }
+  #tall { height: 3000px; }
+</style>
+</head>
+<body>
+  <p id="wide">Wide screen</p>
+  <p id="narrow">Narrow screen</p>
+  <div id="tall"></div>
+</body>
+</html>

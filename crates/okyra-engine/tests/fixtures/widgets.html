@@ -1,0 +1,35 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>okyra widgets</title>
+<style>
+  .toggle { opacity: 0; width: 30px; height: 30px; position: absolute; }
+  li { position: relative; padding-left: 40px; height: 34px; }
+  .done label { text-decoration: line-through; }
+</style>
+</head>
+<body>
+  <h1>Chores</h1>
+  <ul id="todos">
+    <li><input class="toggle" type="checkbox"><label>wash car</label></li>
+    <li><input class="toggle" type="checkbox"><label>feed cat</label></li>
+  </ul>
+  <p id="left">2 left</p>
+  <table><tr><th>Name</th><th>Role</th></tr><tr><td>Ana</td><td>Admin <a href="#ana">edit</a></td></tr></table>
+  <button id="open">Open settings</button>
+  <button id="save-page">Save</button>
+  <p id="saved"></p>
+  <dialog id="dlg">
+    <label>Nickname <input id="nick" placeholder="Pick a short name"></label>
+    <button id="save-dialog">Save</button>
+  </dialog>
+  <script>
+    document.querySelectorAll(".toggle").forEach((box) => box.onchange = () => {
+      box.parentElement.classList.toggle("done", box.checked);
+      left.textContent = document.querySelectorAll(".toggle:not(:checked)").length + " left";
+    });
+    document.getElementById("open").onclick = () => dlg.showModal();
+    document.getElementById("save-page").onclick = () => { saved.textContent = "page"; };
+    document.getElementById("save-dialog").onclick = () => { saved.textContent = "dialog " + nick.value; dlg.close(); };
+  </script>
+</body>
+</html>

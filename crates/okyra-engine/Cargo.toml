@@ -1,0 +1,25 @@
+[package]
+name = "okyra-engine"
+description = "Browser session, pages and actions for okyra"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+adblock = { version = "0.13.7", default-features = false, features = ["embedded-domain-resolver", "full-regex-handling"] }
+base64 = "0.22"
+dom_smoothie = "0.20"
+okyra-cdp = { path = "../okyra-cdp" }
+okyra-core = { path = "../okyra-core" }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tokio = { version = "1", features = ["sync", "time", "macros", "rt-multi-thread"] }
+ureq = { version = "3.6", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots", "gzip"] }
+
+[dev-dependencies]
+okyra-cdp = { path = "../okyra-cdp", features = ["fake-browser", "fake-extension"] }
+sha2 = "0.10"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "time"] }

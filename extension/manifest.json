@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAoMWFjJVwg14sbDzDmqzkkG+9ST5IvfroDjxKORpj7/cfMyjh/HjhViiW9DS1PewMvvBgQRC9oPUsPCxH5pN1PauHUxS768MbgtoajM6sHuApLBXh0rn7bhDs0vOb8G4oDRO6EPDCQtYgNSHc8B65VPqCYqLzHx/CJ+jd6dM4z8YNGQXpI9zz5666kl2+5AAyXS+9K1HKKS9taI82MdjDW6y4gYh8400ECv3xZQTVVR6Gn0B44+Xxy7Ia3Bke1psHXsjmuqAWpbaL2pGVryZqtQlfoYipdH/JzKu4T3Qeh9EI+RZ+QO6gMc0qy3AdeZGZYkYlf6Uc2wyKrgWipoMlhwIDAQAB",
+  "name": "okyra",
+  "version": "0.6.0",
+  "description": "Lets okyra drive this browser profile without remote debugging, files okyra's tabs into tab groups, and shows what okyra is doing in them.",
+  "permissions": ["tabs", "tabGroups", "alarms", "debugger", "storage", "scripting", "offscreen", "downloads"],
+  "host_permissions": ["<all_urls>"],
+  "action": { "default_title": "okyra" },
+  "background": { "service_worker": "background.js", "type": "module" },
+  "options_ui": { "page": "options.html", "open_in_tab": true }
+}
