@@ -1,4 +1,9 @@
-# Reviewed 2026-12-13, public by design.
+# Reviewed 2026-12-13, both are public by design.
 # Chrome extension public key (fixes the extension id), not a secret.
 9c1ece34065b633a51490a1230dd00227e15c472:extension/manifest.json:generic-api-key:3
 extension/manifest.json:generic-api-key:3
+# Dev test licence seed. Its public half is DEV_TEST_PUBLIC_KEY, trusted only
+# in debug builds (crates/okyra/src/license.rs trusted_keys). Same seed as
+# DEV_TEST_SEED in crates/okyra/tests/license.rs.
+de1c8dd1520e0100333c1a911b8a6b5abc425ae4:docs/STRIPE.md:generic-api-key:226
+docs/STRIPE.md:generic-api-key:228

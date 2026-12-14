@@ -62,6 +62,19 @@ commits and pushes to `main` itself; he watches and gives ideas.
 Never commit another session's uncommitted changes in the main checkout
 without reading them; they may be half done.
 
+## Public repo
+
+This checkout is `stavthal/okyra-private`, the working repo. The public,
+Apache 2.0 copy is `stavthal/okyra`, checked out at `../okyra-public`.
+
+- Work, commit and push here as above. Never work in `../okyra-public`.
+- To publish: `scripts/publish-public.sh "<message>"`. It copies HEAD
+  without the paths in `.publicignore` (business docs, sales data), runs
+  gitleaks and commits in `../okyra-public`. It never pushes.
+- Pushing the public commit needs the owner's yes, like anything public.
+- New private files (pricing, sales, customer data) go in `.publicignore`
+  in the same commit that adds them.
+
 ## Benchmarks: run them on every feature
 
 The agent benchmark proves each feature cuts turns, tokens or time. A
