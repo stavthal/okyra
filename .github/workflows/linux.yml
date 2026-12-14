@@ -25,7 +25,7 @@ jobs:
       # Root in a container: Chromium's sandbox cannot start.
       OKYRA_NO_SANDBOX: "1"
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Install Chromium
         run: |
           apt-get update -qq
@@ -67,7 +67,7 @@ jobs:
           cp "$bin" dist/okyra
       - name: Smoke in the build container
         run: scripts/smoke.sh dist/okyra
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: okyra-x86_64-linux
           path: dist/
@@ -80,14 +80,14 @@ jobs:
     env:
       OKYRA_NO_SANDBOX: "1"
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Install Chromium
         run: |
           apt-get update -qq
           apt-get install -y -qq chromium >/dev/null
           chromium --version
           ldd --version | head -1
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: okyra-x86_64-linux
           path: dist/
@@ -100,8 +100,8 @@ jobs:
     needs: build-test
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           name: okyra-x86_64-linux
           path: dist/
