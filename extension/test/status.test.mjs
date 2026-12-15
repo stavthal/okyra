@@ -194,6 +194,17 @@ test("a handoff shows Done until the person clicks it, then says okyra carries o
   assert.equal(status.handedBack(1), false);
 });
 
+test("an action in the tab during a handoff keeps its Done button", async () => {
+  const { status, drawn, settle } = keeper();
+  status.set(1, { state: "waiting", message: "Sign in", explicit: true, handoff: true });
+  status.set(1, { state: "working", active: true });
+  status.set(1, { state: "working", active: false });
+  await settle();
+  assert.deepEqual(drawn.at(-1), [1, { state: "waiting", text: "Waiting for you: Sign in", point: null, button: "Done" }]);
+  assert.equal(status.takeOver(1), false, "the person's input does not turn it into Give back");
+  assert.equal(status.finish(1), true, "Done still ends it");
+});
+
 test("the same view is drawn once; release and navigation draw again", async () => {
   const { status, drawn, settle } = keeper();
   status.set(5, { state: "working" });

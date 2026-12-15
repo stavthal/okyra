@@ -26,7 +26,8 @@ impl Sandbox {
             .env_remove("OKYRA_CONNECT")
             .env_remove("OKYRA_PROFILE")
             .env_remove("OKYRA_AGENT")
-            .env_remove("CLAUDE_CODE_SESSION_ID");
+            .env_remove("CLAUDE_CODE_SESSION_ID")
+            .env_remove("HERMES_SESSION_ID");
         match apps {
             Some(apps) => cmd.env("OKYRA_APPS", apps),
             None => cmd.env_remove("OKYRA_APPS"),

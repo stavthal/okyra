@@ -5,6 +5,7 @@ mod client;
 mod daemon;
 mod mcp;
 mod protocol;
+mod setup;
 mod skill;
 
 use std::path::{Path, PathBuf};
@@ -29,7 +30,7 @@ struct Cli {
     page: String,
     /// Tab group for the tabs this call opens or uses, in your own browser
     /// through the okyra extension. Defaults to OKYRA_GROUP, else one group
-    /// per agent (OKYRA_AGENT or the Claude Code session).
+    /// per agent (OKYRA_AGENT, or the Claude Code or Hermes session).
     #[arg(long, global = true)]
     group: Option<String>,
     /// Print results as one line of JSON, for scripts. Without it page
@@ -93,6 +94,25 @@ enum Command {
     /// Turn desktop control off for every agent on this Mac, or back on.
     /// Off stops every desktop action at once; browser control goes on.
     Desktop { state: OnOff },
+    /// Add okyra to an agent in one step: its MCP server, through the
+    /// agent's own CLI, and the skill. `okyra setup hermes`.
+    Setup {
+        agent: setup::Agent,
+        /// Browser to drive, as OKYRA_CONNECT: extension, brave, chrome.
+        /// Defaults to OKYRA_CONNECT in this shell, else okyra's own browser.
+        #[arg(long)]
+        connect: Option<String>,
+        /// Browser profile to open tabs in, as OKYRA_PROFILE. Defaults to
+        /// OKYRA_PROFILE in this shell.
+        #[arg(long)]
+        profile: Option<String>,
+        /// Print the commands and change nothing.
+        #[arg(long)]
+        print: bool,
+        /// Replace an okyra entry and a skill that are already there.
+        #[arg(long)]
+        force: bool,
+    },
     /// Install or print the agent skill that teaches an agent to use okyra.
     Skill {
         #[command(subcommand)]
@@ -481,6 +501,13 @@ async fn main() -> ExitCode {
             };
         }
         Command::Skill { command } => return skill_command(command),
+        Command::Setup {
+            agent,
+            connect,
+            profile,
+            print,
+            force,
+        } => return setup_command(agent, connect, profile, print, force),
         Command::Doctor { fix } => return doctor_command(&socket, fix).await,
         Command::App { name, command } => Request::App {
             app: name,
@@ -715,6 +742,98 @@ fn skill_command(command: SkillCommand) -> ExitCode {
             }
         }
     }
+}
+
+fn setup_command(
+    agent: setup::Agent,
+    connect: Option<String>,
+    profile: Option<String>,
+    print: bool,
+    force: bool,
+) -> ExitCode {
+    let command = match std::env::current_exe() {
+        Ok(path) => path.display().to_string(),
+        Err(err) => return fail(&format!("cannot find the okyra binary: {err}")),
+    };
+    let from_env = |key: &str| std::env::var(key).ok();
+    let server = setup::Server::new(
+        command,
+        agent,
+        connect.or_else(|| from_env("OKYRA_CONNECT")),
+        profile.or_else(|| from_env("OKYRA_PROFILE")),
+    );
+    let Some(add) = setup::add_command(agent, &server) else {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&server.mcp_servers_json()).unwrap_or_default()
+        );
+        eprintln!(
+            "Put this in your agent's MCP config. Skill: okyra skill install --dir <its skills folder>"
+        );
+        return ExitCode::SUCCESS;
+    };
+    let remove = setup::remove_command(agent).filter(|_| force);
+    let skill_dir = setup::skill_dir(agent, from_env);
+
+    if print {
+        for cmd in remove.iter().chain([&add]) {
+            println!("{}", setup::shell_line(cmd));
+        }
+        if let Some(dir) = &skill_dir {
+            println!("okyra skill install --dir {}", dir.display());
+        }
+        return ExitCode::SUCCESS;
+    }
+
+    let exists = agent == setup::Agent::Hermes
+        && !force
+        && run_quiet(&setup::hermes_exists_command()).unwrap_or(false);
+    if exists {
+        println!("Hermes already has an okyra MCP entry; kept it. --force replaces it.");
+    } else {
+        if let Some(cmd) = &remove {
+            let _ = run_quiet(cmd);
+        }
+        match std::process::Command::new(&add[0]).args(&add[1..]).status() {
+            Ok(status) if status.success() => println!("added the okyra MCP server to {}", add[0]),
+            Ok(_) => {
+                return fail(&format!(
+                    "{} failed; command: {}",
+                    add[0],
+                    setup::shell_line(&add)
+                ));
+            }
+            Err(err) => {
+                return fail(&format!(
+                    "cannot run {} ({err}); run it yourself: {}",
+                    add[0],
+                    setup::shell_line(&add)
+                ));
+            }
+        }
+    }
+
+    let Some(dir) = skill_dir else {
+        return fail("HOME is not set; install the skill with okyra skill install --dir");
+    };
+    match skill::install(&dir, force) {
+        Ok(skill::Installed::Written(path)) => println!("skill installed to {}", path.display()),
+        Ok(skill::Installed::UpToDate(path)) => println!("skill up to date: {}", path.display()),
+        Err(err) => return fail(&err),
+    }
+    ExitCode::SUCCESS
+}
+
+/// Runs a command with its output hidden. Some(true) when it succeeded,
+/// None when it could not start.
+fn run_quiet(cmd: &[String]) -> Option<bool> {
+    std::process::Command::new(&cmd[0])
+        .args(&cmd[1..])
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status()
+        .ok()
+        .map(|s| s.success())
 }
 
 fn extension_token() -> ExitCode {

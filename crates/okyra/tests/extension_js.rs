@@ -60,6 +60,7 @@ impl Daemon {
             .env("OKYRA_SOCKET", &self.socket)
             .env_remove("OKYRA_AGENT")
             .env_remove("CLAUDE_CODE_SESSION_ID")
+            .env_remove("HERMES_SESSION_ID")
             .env("OKYRA_CONNECT", format!("extension:{}", self.port))
             .env("XDG_CONFIG_HOME", &self.config)
             .env_remove("OKYRA_GROUP")

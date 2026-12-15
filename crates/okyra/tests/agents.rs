@@ -44,7 +44,8 @@ impl Daemon {
             .env("OKYRA_TAB_IDLE_SECS", self.tab_idle)
             .env_remove("OKYRA_GROUP")
             .env_remove("OKYRA_AGENT")
-            .env_remove("CLAUDE_CODE_SESSION_ID");
+            .env_remove("CLAUDE_CODE_SESSION_ID")
+            .env_remove("HERMES_SESSION_ID");
         if let Some(agent) = agent {
             command.env("OKYRA_AGENT", agent);
         }

@@ -101,12 +101,17 @@ pub struct Call {
     pub agent: Option<String>,
 }
 
-/// The agent a client works for: `OKYRA_AGENT`, else the Claude Code
-/// session it runs in, else none. Agents that share one keep shared pages.
+/// The agent a client works for: `OKYRA_AGENT`, else the Claude Code or
+/// Hermes session it runs in, else none. Agents that share one keep shared pages.
 pub fn env_agent() -> Option<String> {
-    ["OKYRA_AGENT", "CLAUDE_CODE_SESSION_ID"]
+    agent_from(|name| std::env::var(name).ok())
+}
+
+/// The first non empty agent variable that `var` gives.
+fn agent_from(var: impl Fn(&str) -> Option<String>) -> Option<String> {
+    ["OKYRA_AGENT", "CLAUDE_CODE_SESSION_ID", "HERMES_SESSION_ID"]
         .iter()
-        .find_map(|name| std::env::var(name).ok().filter(|a| !a.is_empty()))
+        .find_map(|name| var(name).filter(|a| !a.is_empty()))
 }
 
 /// `OKYRA_GROUP`, the tab group for calls that name none.
@@ -176,6 +181,31 @@ pub fn log_path() -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn vars(set: &[(&str, &str)]) -> impl Fn(&str) -> Option<String> {
+        let set: Vec<(String, String)> = set
+            .iter()
+            .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+            .collect();
+        move |name| set.iter().find(|(k, _)| k == name).map(|(_, v)| v.clone())
+    }
+
+    #[test]
+    fn the_agent_is_okyra_agent_then_the_claude_code_session() {
+        let both = vars(&[("OKYRA_AGENT", "me"), ("CLAUDE_CODE_SESSION_ID", "cc")]);
+        assert_eq!(agent_from(both).as_deref(), Some("me"));
+        let empty = vars(&[("OKYRA_AGENT", ""), ("CLAUDE_CODE_SESSION_ID", "cc")]);
+        assert_eq!(agent_from(empty).as_deref(), Some("cc"));
+        assert_eq!(agent_from(vars(&[])), None);
+    }
+
+    #[test]
+    fn a_hermes_session_is_an_agent_too() {
+        let hermes = vars(&[("HERMES_SESSION_ID", "h1")]);
+        assert_eq!(agent_from(hermes).as_deref(), Some("h1"));
+        let named = vars(&[("OKYRA_AGENT", "me"), ("HERMES_SESSION_ID", "h1")]);
+        assert_eq!(agent_from(named).as_deref(), Some("me"));
+    }
 
     #[test]
     fn an_app_request_reads_its_steps() {

@@ -302,9 +302,119 @@ daemon socket is `$XDG_RUNTIME_DIR/okyra.sock`, else `/tmp/okyra-<uid>.sock`.
 
 ## Use with an agent (MCP)
 
+`okyra mcp` is an MCP server over stdio, so any agent that speaks MCP can
+use it. One command adds it to an agent and installs the skill where that
+agent reads skills:
+
 ```
-claude mcp add okyra -- okyra mcp
+okyra setup hermes      # Hermes Agent
+okyra setup claude      # Claude Code
+okyra setup codex       # Codex CLI
+okyra setup json        # prints mcpServers JSON for every other agent
 ```
+
+Each call runs the agent's own CLI, so it writes the config the agent
+expects. Options:
+
+- `--connect extension` drives your signed in browser (see "Attach without
+  prompts"). Without it, the value of `OKYRA_CONNECT` in your shell is used,
+  else okyra starts its own browser.
+- `--profile Work` opens tabs in that browser profile (`OKYRA_PROFILE`).
+- `--print` shows the commands and changes nothing.
+- `--force` replaces an okyra entry and a skill that are already there.
+
+Hermes and Codex get `OKYRA_AGENT` set to their name, so their pages stay
+apart from other agents' pages on the same daemon. Claude Code gets none,
+so each Claude Code session stays its own agent. The entry points at the okyra
+binary that ran `setup`, by full path, so agents started from a GUI find it
+too.
+
+### Hermes Agent
+
+```
+okyra setup hermes --connect extension
+hermes mcp test okyra       # Connected, Tools discovered: 29
+```
+
+This runs `hermes config set mcp_servers.okyra` with the whole entry,
+including `timeout: 7200`, since `okyra_handoff` waits for you and a short
+call timeout would cut it off. The skill goes to `~/.hermes/skills/okyra`,
+and `hermes skills list` shows it as `okyra`. An okyra entry that is already there is kept;
+add `--force` to replace it. For a Hermes profile, point `HERMES_HOME` at
+its folder first:
+
+```
+HERMES_HOME=~/.hermes/profiles/work okyra setup hermes
+```
+
+By hand, under `mcp_servers:` in `~/.hermes/config.yaml`:
+
+```yaml
+mcp_servers:
+  okyra:
+    command: okyra
+    args: [mcp]
+    env:
+      OKYRA_AGENT: hermes
+      OKYRA_CONNECT: extension
+    timeout: 7200
+    enabled: true
+```
+
+### Claude Code
+
+`okyra setup claude` runs
+`claude mcp add --scope user okyra -- <okyra> mcp`
+and installs the skill to `~/.claude/skills/okyra`. The short form still
+works: `claude mcp add okyra -- okyra mcp`. For Claude Desktop and Cowork,
+see below.
+
+### Codex
+
+`okyra setup codex` runs `codex mcp add okyra --env OKYRA_AGENT=codex -- <okyra> mcp`
+and installs the skill to `~/.agents/skills/okyra`. By hand, in
+`~/.codex/config.toml`:
+
+```toml
+[mcp_servers.okyra]
+command = "okyra"
+args = ["mcp"]
+env = { OKYRA_AGENT = "codex", OKYRA_CONNECT = "extension" }
+tool_timeout_sec = 600
+```
+
+The longer `tool_timeout_sec` gives `okyra_handoff` time to wait for you.
+
+### Cursor, Windsurf, Cline, Gemini CLI and others
+
+Most agents take the `mcpServers` JSON shape. `okyra setup json` prints it:
+
+```json
+{
+  "mcpServers": {
+    "okyra": {
+      "command": "/Users/you/.local/bin/okyra",
+      "args": ["mcp"],
+      "env": { "OKYRA_AGENT": "cursor" }
+    }
+  }
+}
+```
+
+Put it in the agent's MCP file: `~/.cursor/mcp.json` (Cursor),
+`~/.codeium/windsurf/mcp_config.json` (Windsurf), `~/.gemini/settings.json`
+(Gemini CLI). `okyra setup json` prints an empty `env`; add `OKYRA_AGENT`
+with the agent's name, as above, to keep its pages apart. OpenCode uses its
+own shape, in `opencode.json`:
+
+```json
+{ "mcp": { "okyra": { "type": "local", "command": ["okyra", "mcp"],
+                      "environment": { "OKYRA_AGENT": "opencode" } } } }
+```
+
+For an agent with a skills folder, add the skill:
+`okyra skill install --dir <its skills folder>/okyra`. For one without,
+`okyra skill print` gives the text to paste into its rules.
 
 Tools: `okyra_goto`, `okyra_snapshot`, `okyra_click`, `okyra_drag`, `okyra_type`, `okyra_paste`, `okyra_select`,
 `okyra_upload`, `okyra_hover`, `okyra_press`, `okyra_scroll`, `okyra_text`, `okyra_extract`,

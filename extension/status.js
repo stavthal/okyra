@@ -62,6 +62,8 @@ export function nextStatus(previous, update, now) {
   const working = previous.state === "working";
   // An action that ended after the agent asked for waiting changes nothing.
   if (update.state === "working" && update.active === false && !working) return previous;
+  // An open handoff keeps its Done button until Done, idle or a new waiting.
+  if (update.state === "working" && handingOff(previous)) return previous;
   const group = update.group ?? previous.group;
   const point = update.point ?? previous.point;
   if (update.state === "waiting") {

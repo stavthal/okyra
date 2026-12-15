@@ -39,7 +39,8 @@ impl Okyra {
             .env_remove("OKYRA_READY")
             .env_remove("OKYRA_USER_DATA_DIR")
             .env_remove("OKYRA_AGENT")
-            .env_remove("CLAUDE_CODE_SESSION_ID");
+            .env_remove("CLAUDE_CODE_SESSION_ID")
+            .env_remove("HERMES_SESSION_ID");
         if let Some(connect) = &self.connect {
             command.env("OKYRA_CONNECT", connect);
         }
@@ -130,6 +131,81 @@ fn an_auto_started_daemon_exits_after_its_idle_time() {
         "an idle daemon exits and removes its socket"
     );
     assert_eq!(okyra.stdout(&["stop"]).trim(), "not running");
+}
+
+/// A handoff can wait far longer than the idle time, as when the person
+/// takes 10 minutes over a sign in. The daemon must not exit under it.
+#[test]
+fn a_daemon_does_not_exit_while_a_long_call_runs() {
+    if okyra_engine::cdp::find_chromium().is_none() {
+        eprintln!("skipped: no Chromium found, set OKYRA_CHROME");
+        return;
+    }
+    let okyra = Okyra::new("busy");
+    let home = serve_site();
+    let started = okyra
+        .command(&["goto", &home])
+        .env("OKYRA_IDLE_SECS", "1")
+        .output()
+        .unwrap();
+    assert!(
+        started.status.success(),
+        "{}",
+        String::from_utf8_lossy(&started.stderr)
+    );
+    // The daemon looks at its idle time every 5 s, so 12 s spans two looks.
+    let out = okyra.run(&[
+        "handoff",
+        "Sign in, then click Done",
+        "--timeout-ms",
+        "12000",
+    ]);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        stderr.contains("did not finish"),
+        "the handoff ends on its own timeout, not a dead daemon: {stderr}"
+    );
+}
+
+/// A handoff whose agent was stopped (its background command killed) ends
+/// at once, so it leaves no waiting overlay and no busy tab behind.
+#[test]
+fn a_call_ends_when_its_client_goes_away() {
+    if okyra_engine::cdp::find_chromium().is_none() {
+        eprintln!("skipped: no Chromium found, set OKYRA_CHROME");
+        return;
+    }
+    let okyra = Okyra::new("gone");
+    let home = serve_site();
+    okyra.stdout(&["goto", &home]);
+    let mut handoff = okyra
+        .command(&[
+            "handoff",
+            "Sign in, then click Done",
+            "--timeout-ms",
+            "60000",
+        ])
+        .spawn()
+        .unwrap();
+    let running = || -> u64 {
+        let status: serde_json::Value =
+            serde_json::from_str(&okyra.stdout(&["--json", "status"])).unwrap();
+        status["calls_running"].as_u64().unwrap()
+    };
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    while running() == 0 && std::time::Instant::now() < deadline {
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    assert_eq!(running(), 1, "the handoff runs");
+    handoff.kill().unwrap();
+    handoff.wait().unwrap();
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+    while running() > 0 && std::time::Instant::now() < deadline {
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    assert_eq!(running(), 0, "the handoff ended with its client");
+    let overlay = okyra.stdout(&["eval", "!!document.querySelector('okyra-handoff')"]);
+    assert_eq!(overlay.trim(), "false", "its overlay is gone");
 }
 
 #[test]

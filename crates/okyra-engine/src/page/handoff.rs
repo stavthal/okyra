@@ -15,7 +15,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
-use super::{METHOD_NOT_FOUND, Page, STATUS_TIMEOUT};
+use super::{Connection, METHOD_NOT_FOUND, Page, STATUS_TIMEOUT};
 use crate::{Error, Result, StatusState, Until};
 
 /// How long a handoff waits for the person by default: time for a sign in
@@ -82,6 +82,43 @@ const OVERLAY_JS: &str = r#"(message, fresh) => {
 const CLEAR_JS: &str =
     r#"(() => { window.__okyraHandoff?.host.remove(); delete window.__okyraHandoff; })()"#;
 
+/// Takes the message down when a handoff is dropped before it ends, as
+/// when its client went away: no "Waiting for you" stays in the tab.
+struct Cleanup {
+    cdp: Connection,
+    session_id: String,
+    /// The idle status for the extension; None in okyra's own browser.
+    idle: Option<Value>,
+    armed: bool,
+}
+
+impl Drop for Cleanup {
+    fn drop(&mut self) {
+        if !self.armed {
+            return;
+        }
+        let Ok(runtime) = tokio::runtime::Handle::try_current() else {
+            return;
+        };
+        let cdp = self.cdp.clone();
+        let session_id = self.session_id.clone();
+        let idle = self.idle.take();
+        runtime.spawn(async move {
+            let taken_down = async {
+                match idle {
+                    Some(params) => cdp.call("Okyra.status", params).await,
+                    // The overlay element sits in the DOM the worlds share.
+                    None => {
+                        let remove = json!({ "expression": "document.querySelector('okyra-handoff')?.remove()" });
+                        cdp.call_session(&session_id, "Runtime.evaluate", remove).await
+                    }
+                }
+            };
+            let _ = tokio::time::timeout(STATUS_TIMEOUT, taken_down).await;
+        });
+    }
+}
+
 /// What ended a handoff, and the address then.
 type Finished = (&'static str, String);
 
@@ -101,6 +138,12 @@ impl Page {
             params["handoff"] = json!(true);
             self.cdp.call("Okyra.status", params).await?;
         }
+        let mut cleanup = Cleanup {
+            cdp: self.cdp.clone(),
+            session_id: self.session_id.clone(),
+            idle: relayed.then(|| self.status_params(StatusState::Idle, None, None, None)),
+            armed: true,
+        };
         let started = Instant::now();
         let mut fresh = true;
         let finished = loop {
@@ -129,6 +172,7 @@ impl Page {
             }
             tokio::time::sleep(POLL).await;
         };
+        cleanup.armed = false;
         self.end_handoff(relayed).await;
         let (by, url) = finished?;
         Ok(json!({ "by": by, "url": url, "waited_ms": started.elapsed().as_millis() as u64 }))

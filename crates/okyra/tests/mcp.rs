@@ -27,6 +27,7 @@ impl Mcp {
             .env("OKYRA_SOCKET", &socket)
             .env_remove("OKYRA_AGENT")
             .env_remove("CLAUDE_CODE_SESSION_ID")
+            .env_remove("HERMES_SESSION_ID")
             // The daemon the MCP server starts inherits these; never let
             // the person's own settings attach it to their browser.
             .env_remove("OKYRA_CONNECT")
@@ -82,6 +83,7 @@ impl Drop for Mcp {
             .env("OKYRA_SOCKET", &self.socket)
             .env_remove("OKYRA_AGENT")
             .env_remove("CLAUDE_CODE_SESSION_ID")
+            .env_remove("HERMES_SESSION_ID")
             .output();
     }
 }

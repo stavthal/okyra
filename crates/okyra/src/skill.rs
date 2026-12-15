@@ -7,11 +7,7 @@ pub const SKILL: &str = include_str!("../../../skills/okyra/SKILL.md");
 
 /// `$CLAUDE_CONFIG_DIR/skills/okyra`, else `~/.claude/skills/okyra`.
 pub fn default_dir() -> Option<PathBuf> {
-    let base = match std::env::var_os("CLAUDE_CONFIG_DIR").filter(|v| !v.is_empty()) {
-        Some(dir) => PathBuf::from(dir),
-        None => PathBuf::from(std::env::var_os("HOME")?).join(".claude"),
-    };
-    Some(base.join("skills/okyra"))
+    crate::setup::skill_dir(crate::setup::Agent::Claude, |key| std::env::var(key).ok())
 }
 
 pub enum Installed {

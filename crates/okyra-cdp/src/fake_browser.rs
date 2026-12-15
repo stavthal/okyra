@@ -30,6 +30,8 @@ pub enum Fault {
     /// Never answers that one command but answers the rest: a slow tab on
     /// a link that still works.
     Ignore,
+    /// Answers that one command with a CDP error: a tab that went away.
+    Fail,
 }
 
 #[derive(Default)]
@@ -94,6 +96,12 @@ impl FakeBrowser {
         self.generation.send_modify(|g| *g += 1);
     }
 
+    /// The URL of every open tab.
+    pub fn tabs(&self) -> Vec<String> {
+        let tabs = self.tabs.lock().unwrap();
+        tabs.open.iter().map(|(_, url)| url.clone()).collect()
+    }
+
     /// Closes every tab, as a browser restart does.
     pub fn close_tabs(&self) {
         self.tabs.lock().unwrap().open.clear();
@@ -148,12 +156,17 @@ async fn accept(
                     Some(Fault::Drop) => return,
                     Some(Fault::Stall) => stalled = true,
                     Some(Fault::Ignore) => continue,
-                    None => {}
+                    Some(Fault::Fail) | None => {}
                 }
                 if stalled {
                     continue;
                 }
-                let mut reply = match answer(&tabs, &command) {
+                let answered = if fault == Some(Fault::Fail) {
+                    Err("injected failure".to_owned())
+                } else {
+                    answer(&tabs, &command)
+                };
+                let mut reply = match answered {
                     Ok(result) => json!({ "id": command["id"], "result": result }),
                     Err(message) => json!({
                         "id": command["id"],
@@ -206,6 +219,9 @@ fn answer(tabs: &Mutex<Tabs>, command: &Value) -> Result<Value, String> {
         }
         "Target.closeTarget" => {
             let target = params["targetId"].as_str().unwrap_or_default();
+            if !tabs.open.iter().any(|(id, _)| id == target) {
+                return Err(format!("No target with given id found: {target}"));
+            }
             tabs.open.retain(|(id, _)| id != target);
             json!({ "success": true })
         }

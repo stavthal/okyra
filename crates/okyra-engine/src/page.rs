@@ -562,11 +562,20 @@ async fn evaluate_in(cdp: &Connection, session: &str, expression: &str) -> Resul
     Ok(reply["result"]["value"].clone())
 }
 
-/// Closes a tab okyra opened, by target id.
+/// Closes a tab okyra opened, by target id. A tab that is gone already,
+/// closed by the person or the browser, counts as closed.
 pub(crate) async fn close_target(cdp: &Connection, target_id: &str) -> Result<()> {
-    cdp.call("Target.closeTarget", json!({ "targetId": target_id }))
-        .await?;
-    Ok(())
+    match cdp
+        .call("Target.closeTarget", json!({ "targetId": target_id }))
+        .await
+    {
+        Err(okyra_cdp::Error::Protocol { message, .. })
+            if message.starts_with("No target with given id") =>
+        {
+            Ok(())
+        }
+        closed => closed.map(drop).map_err(Into::into),
+    }
 }
 
 /// One tab, attached through a flat CDP session.
@@ -659,7 +668,14 @@ impl Page {
             let target = cdp.call("Target.createTarget", params).await?;
             str_field(&target, "targetId")?
         };
-        Self::attach(cdp, label, target_id, attached, group).await
+        let opened = Self::attach(cdp, label, target_id.clone(), attached, group).await;
+        if opened.is_err() {
+            // Nothing tracks the tab yet, so close it here: else a blank tab
+            // stays in the person's browser, and its group with it.
+            let closing = cdp.call("Target.closeTarget", json!({ "targetId": target_id }));
+            let _ = tokio::time::timeout(STATUS_TIMEOUT, closing).await;
+        }
+        opened
     }
 
     /// Attaches to a tab okyra opened and readies it: a new one, or one

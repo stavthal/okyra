@@ -143,3 +143,29 @@ async fn an_action_that_may_have_taken_effect_is_not_repeated_after_a_repair() {
     assert_eq!(session.repairs(), 1);
     assert_eq!(session.run("p1", &script()).await.unwrap(), json!("ok"));
 }
+
+/// A tab okyra opens but cannot ready is closed again, so no blank tab is
+/// left in the person's browser, and no empty group with it.
+#[tokio::test]
+async fn a_tab_that_fails_to_open_is_closed_again() {
+    let fake = FakeBrowser::start().await;
+    let session = session(&fake, Duration::from_secs(5));
+    fake.fault_on("Page.enable", Fault::Fail);
+    assert!(session.run("p1", &eval()).await.is_err());
+    assert_eq!(fake.tabs(), Vec::<String>::new(), "no tab left behind");
+}
+
+/// A tab the person closed already counts as closed, so closing every page
+/// still succeeds and forgets it.
+#[tokio::test]
+async fn closing_a_tab_the_person_closed_already_succeeds() {
+    let fake = FakeBrowser::start().await;
+    let session = session(&fake, Duration::from_secs(5));
+    session.run("p1", &eval()).await.unwrap();
+    fake.close_tabs();
+    assert_eq!(session.close_all().await.unwrap(), vec!["p1".to_owned()]);
+    assert!(
+        session.close_all().await.unwrap().is_empty(),
+        "p1 is forgotten"
+    );
+}

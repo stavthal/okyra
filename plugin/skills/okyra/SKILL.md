@@ -251,6 +251,35 @@ command timeout, raise that timeout or pass a smaller `--timeout-ms`. Do
 not poll with snapshots or `wait` while the person works, and never stop
 or restart the daemon to hand off: the next steps need the same page.
 
+### Wake up when the person clicks Done
+
+Use `handoff` for any step only the person can do before the task goes
+on: a sign in, a choice, an approval, a payment they confirm. When they
+may take longer than a minute and your shell tool can run a command in the
+background and wake you when it exits, run the handoff that way with a long
+wait, then end your turn:
+
+- Claude Code: Bash with `run_in_background: true` and a `timeout` of at
+  least the wait, such as 7200000.
+- Hermes: `terminal` with `background: true` and `notify_on_complete: true`.
+
+```sh
+okyra handoff "Sign in, then click Done" --until-url '*/account*' --timeout-ms 7200000
+```
+
+Their Done click, or the page you named, ends the command, and its result
+wakes you: carry on from `url` without asking them to type "continue". If
+it ends with "did not finish", ask them in the chat. A `status waiting`
+message has no Done button and wakes nobody, so use it only when you keep
+working.
+
+### Clean up when the task is done
+
+When the whole task is finished, after any handoff, close every page you
+opened: `okyra close --all` (MCP: `okyra_close` with `all`). Their tab group
+goes with its last tab, so the person's browser keeps no group and no blank
+tab of yours. Keep a page open only when the person asked to see it.
+
 ## Dialogs: alert, confirm, prompt
 
 An action that opens a JavaScript dialog stops there and returns it as

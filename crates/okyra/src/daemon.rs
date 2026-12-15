@@ -47,7 +47,8 @@ struct State {
     started: Instant,
     /// Requests being served right now, across every client.
     in_flight: AtomicUsize,
-    /// Milliseconds since `started` at the last request, for the idle exit.
+    /// Milliseconds since `started` at the last request's start or end,
+    /// for the idle exit.
     last_activity: AtomicU64,
     shutdown: watch::Sender<bool>,
 }
@@ -58,7 +59,11 @@ impl State {
         self.last_activity.store(now, Ordering::Relaxed);
     }
 
+    /// Zero while a call runs: a handoff may wait longer than the idle time.
     fn idle_for(&self) -> Duration {
+        if self.in_flight.load(Ordering::SeqCst) > 0 {
+            return Duration::ZERO;
+        }
         let last = Duration::from_millis(self.last_activity.load(Ordering::Relaxed));
         self.started.elapsed().saturating_sub(last)
     }
@@ -196,17 +201,42 @@ impl Drop for InFlight<'_> {
 async fn serve(stream: UnixStream, state: Arc<State>) {
     let (read, mut write) = stream.into_split();
     let mut lines = BufReader::new(read).lines();
-    while let Ok(Some(line)) = lines.next_line().await {
+    // A line that came in while a call ran; clients wait for each reply, so
+    // this is only a guard.
+    let mut early: Option<String> = None;
+    loop {
+        let line = match early.take() {
+            Some(line) => line,
+            None => match lines.next_line().await {
+                Ok(Some(line)) => line,
+                _ => break,
+            },
+        };
         state.touch();
         let response = match serde_json::from_str::<Call>(&line) {
             Ok(call) => {
                 let _running = InFlight::start(&state.in_flight);
                 let session = &state.session;
                 let agent = call.agent.clone();
-                Response::from_result(session.as_agent(agent, handle(&state, call)).await)
+                let work = session.as_agent(agent, handle(&state, call));
+                tokio::pin!(work);
+                // A client that hangs up (a killed agent command) ends its
+                // call, so a handoff does not wait hours for nobody.
+                let result = loop {
+                    tokio::select! {
+                        result = &mut work => break Some(result),
+                        next = lines.next_line(), if early.is_none() => match next {
+                            Ok(Some(line)) => early = Some(line),
+                            _ => break None,
+                        },
+                    }
+                };
+                let Some(result) = result else { break };
+                Response::from_result(result)
             }
             Err(err) => Response::from_result(Err(format!("bad request: {err}"))),
         };
+        state.touch();
         let mut out = serde_json::to_vec(&response).expect("response serializes");
         out.push(b'\n');
         if write.write_all(&out).await.is_err() {
